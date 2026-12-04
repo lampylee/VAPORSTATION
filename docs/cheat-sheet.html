@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Vaporstation: operator cheat sheet</title>
+<!-- One printable page for whoever runs the laptop at a show. Open it from the app server
+     (http://localhost:8080/docs/cheat-sheet.html) or straight from disk, then print (Ctrl+P).
+     Keep it in step with README.md (Keys, Gig setup, Show control, MIDI). -->
+<style>
+  @page { size: A4; margin: 11mm; }
+  * { box-sizing: border-box; }
+  body { margin: 0 auto; max-width: 188mm; padding: 6mm 0; font: 9.1pt/1.28 system-ui, "Segoe UI", Arial, sans-serif; color: #111; }
+  @media print { body { padding: 0; } }
+  header { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 2px solid #111; padding-bottom: 1.5mm; margin-bottom: 3mm; }
+  h1 { font-size: 15pt; margin: 0; letter-spacing: 0.04em; }
+  header p { margin: 0 0 0 4mm; max-width: 62mm; text-align: right; color: #444; font-size: 8pt; }
+  h1 { white-space: nowrap; }
+  h2 { font-size: 10pt; text-transform: uppercase; letter-spacing: 0.06em; margin: 0 0 1.2mm; padding: 0.6mm 1.5mm; background: #111; color: #fff; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 5mm; }
+  section { break-inside: avoid; margin-bottom: 3mm; }
+  ol, ul { margin: 0; padding-left: 4.5mm; }
+  li { margin: 0.4mm 0; }
+  table { width: 100%; border-collapse: collapse; }
+  td { padding: 0.7mm 1mm; border-bottom: 0.5px solid #bbb; vertical-align: top; }
+  td:first-child { white-space: nowrap; width: 1%; padding-right: 2.5mm; }
+  tr.sub td { border-bottom: 0; padding-top: 1.6mm; font-weight: 700; font-size: 8pt; text-transform: uppercase; letter-spacing: 0.05em; color: #444; }
+  kbd { display: inline-block; min-width: 4.2mm; padding: 0 1mm; border: 1px solid #111; border-radius: 1mm; font: 700 8.3pt/1.35 ui-monospace, Consolas, monospace; text-align: center; }
+  .fix td:first-child { white-space: normal; width: 36%; font-weight: 600; }
+  .note { font-size: 8.3pt; color: #333; margin-top: 1.2mm; }
+  .rule { border: 1.5px solid #111; padding: 1.5mm 2mm; margin-top: 1mm; font-weight: 600; }
+</style>
+</head>
+<body>
+<header>
+  <h1>VAPORSTATION · operator cheat sheet</h1>
+  <p>Keys work in the laptop window. Nothing ever hard-cuts: every change fades.</p>
+</header>
+
+<div class="cols">
+<div>
+  <section>
+    <h2>Before the show</h2>
+    <ol>
+      <li>Aux send into Scarlett input 1, set to <b>LINE</b>. Gain halo green / amber, never red.</li>
+      <li>Start <b>kiosk.bat</b> (one screen) or <b>kiosk.bat dual</b> (projector). Or open the app and pick the Scarlett under <i>Device</i> → <b>Start live input</b>, <i>Channel</i> = Input 1.</li>
+      <li>Projector: its window opens by itself (or press <kbd>W</kbd>). <b>Click the projector window once</b> for fullscreen.</li>
+      <li>Soundcheck: on the input meter, stage noise sits left of the <b>pink mark</b>, music clearly right of it. If not, move the threshold or <i>Input gain</i>.</li>
+      <li>With the band playing, run <b>Pre-show check</b> (bottom of Settings, ~2 min). It drops any world too slow for this laptop.</li>
+      <li>Laptop on mains power. Pick <b>Feel</b> for the set (<kbd>R</kbd>).</li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>During the show</h2>
+    <table>
+      <tr class="sub"><td colspan="2">Show control</td></tr>
+      <tr><td><kbd>B</kbd></td><td>Blackout: fade to black, press again to come back</td></tr>
+      <tr><td><kbd>Z</kbd></td><td>Freeze the picture (toggle)</td></tr>
+      <tr><td><kbd>I</kbd></td><td>Hold intensity at the <i>Hold at</i> level, even in quiet (toggle)</td></tr>
+      <tr><td><kbd>G</kbd></td><td>Big moment: one flash + push to full</td></tr>
+      <tr><td><kbd>R</kbd></td><td>Feel: Gentle → Medium → Punchy</td></tr>
+      <tr><td><kbd>T</kbd> · <kbd>⇧T</kbd></td><td>Tap tempo (4+ taps) · clear it</td></tr>
+      <tr><td><kbd>L</kbd></td><td>Lock beats to the tapped tempo (toggle)</td></tr>
+      <tr class="sub"><td colspan="2">Songs and worlds</td></tr>
+      <tr><td><kbd>→</kbd> <kbd>PgDn</kbd> <kbd>]</kbd></td><td>Next setlist song (footswitch) · <kbd>←</kbd> <kbd>PgUp</kbd> <kbd>[</kbd> back</td></tr>
+      <tr><td><kbd>S</kbd></td><td>Setlist mode on / off</td></tr>
+      <tr><td><kbd>N</kbd> · <kbd>⇧N</kbd></td><td>Next / previous world (crossfade)</td></tr>
+      <tr><td><kbd>1</kbd>–<kbd>9</kbd></td><td>Jump to world 1–9</td></tr>
+      <tr><td><kbd>A</kbd></td><td>Auto world change while idle (toggle)</td></tr>
+      <tr><td><kbd>P</kbd> · <kbd>⇧P</kbd> · <kbd>O</kbd></td><td>Next / previous palette · each world's own palette</td></tr>
+      <tr class="sub"><td colspan="2">Screen</td></tr>
+      <tr><td><kbd>W</kbd></td><td>Open / reopen the projector window</td></tr>
+      <tr><td><kbd>F</kbd></td><td>Fullscreen (laptop window)</td></tr>
+      <tr><td><kbd>H</kbd></td><td>Show / hide the panel</td></tr>
+      <tr><td><kbd>D</kbd></td><td>Debug overlay: input dB, state, intensity, fps, <i>safety:</i> line</td></tr>
+      <tr><td><kbd>C</kbd></td><td>CRT scanlines (toggle)</td></tr>
+    </table>
+  </section>
+</div>
+
+<div>
+  <section>
+    <h2>Feel</h2>
+    <ul>
+      <li><b>Gentle</b> (default): follows the song's energy and sections. Slow swells, soft accents, no camera kicks.</li>
+      <li><b>Medium</b>: clearer beats, light camera motion.</li>
+      <li><b>Punchy</b>: reacts to every kick. Electronic or bass-heavy sets.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>If something goes wrong</h2>
+    <table class="fix">
+      <tr><td>Picture stays calm while the band plays</td><td>Panel header: input status and meter. Level left of the pink mark → raise <i>Input gain</i> or lower the threshold. Check <i>Channel</i> and the Scarlett's LINE switch. <kbd>D</kbd> shows the live dB.</td></tr>
+      <tr><td>Picture reacts to stage noise between songs</td><td>Raise the threshold until the noise sits left of the pink mark.</td></tr>
+      <tr><td>Need it quiet <i>now</i> (talk, emergency)</td><td><kbd>B</kbd> fades to black. <kbd>Z</kbd> holds the picture. <kbd>I</kbd> keeps a calm level.</td></tr>
+      <tr><td>"projector lost · W to reopen"</td><td>The picture is back on the laptop. Press <kbd>W</kbd>, then click the projector window once for fullscreen.</td></tr>
+      <tr><td>Interface unplugged / knocked</td><td>Plug it back in: input reopens by itself. If the header still says no input, press <b>Start live input</b>.</td></tr>
+      <tr><td>Picture fades to fog for a moment</td><td>The graphics driver reset. It comes back by itself; do nothing.</td></tr>
+      <tr><td>Stutter / low frame rate</td><td>The app lowers detail and drops heavy worlds by itself (<kbd>D</kbd> → <i>safety:</i>). Plug in power; close other apps.</td></tr>
+      <tr><td>A world looks broken</td><td><kbd>N</kbd> to move on. A world that crashes is skipped automatically.</td></tr>
+      <tr><td>Panel or cursor on the big screen</td><td><kbd>H</kbd> hides the panel.</td></tr>
+      <tr><td>Anything else odd</td><td>Reload the laptop page (<kbd>F5</kbd>). Settings are kept, the projector reconnects, and it works with no network. Hold, Freeze and Blackout start off again.</td></tr>
+    </table>
+  </section>
+
+  <section>
+    <h2>MIDI / footswitch</h2>
+    <ul>
+      <li>Settings → MIDI → <b>Enable MIDI</b>, then <b>Learn</b> next to an action and press the pad or pedal.</li>
+      <li>Program change 0, 1, 2… jumps to setlist song 1, 2, 3…</li>
+      <li>A USB page-turner footswitch works with no setup (sends <kbd>PgDn</kbd> / <kbd>→</kbd>).</li>
+    </ul>
+  </section>
+
+  <section>
+    <div class="rule">Strobe-safe is on by default: at most 3 flashes a second. Leave it on unless you know the room.</div>
+    <p class="note">Quit kiosk: <kbd>Alt</kbd>+<kbd>F4</kbd>. Full manual: README.md.</p>
+  </section>
+</div>
+</div>
+</body>
+</html>

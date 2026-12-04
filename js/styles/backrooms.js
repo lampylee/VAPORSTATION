@@ -27,6 +27,7 @@ import { R, fromKeys } from '../palette/palette.js';
 import * as K from '../kit/index.js';
 
 const C = 6;            // cell size (m)
+const LUT = 32;         // arc-length samples per path piece
 const H = 2.8;          // ceiling height
 const T = 0.16;         // wall thickness
 const WALL_U = 1.4;     // wallpaper repeat width (texture covers the full wall height once)
@@ -221,9 +222,10 @@ export class Backrooms {
   _addPiece(gx, gz, din, dout) {
     const cx = (gx + 0.5) * C, cz = (gz + 0.5) * C, a = DIRS[din], b = DIRS[dout];
     const p = { gx, gz, din, dout, a: [cx - a[0] * C / 2, cz - a[1] * C / 2], c: [cx, cz], b: [cx + b[0] * C / 2, cz + b[1] * C / 2] };
-    // arc length of the quadratic piece
-    let len = 0, px = p.a[0], pz = p.a[1];
-    for (let i = 1; i <= 16; i++) { const o = this._bez(p, i / 16, []); len += Math.hypot(o[0] - px, o[1] - pz); px = o[0]; pz = o[1]; }
+    // arc length of the quadratic piece, plus a table of it so _pathAt walks at an even speed
+    // (a turn's bezier parameter runs ~20 % fast at its ends: a speed kink at every corner otherwise)
+    let len = 0, px = p.a[0], pz = p.a[1]; const lut = p.lut = new Float32Array(LUT + 1);
+    for (let i = 1; i <= LUT; i++) { const o = this._bez(p, i / LUT, []); len += Math.hypot(o[0] - px, o[1] - pz); px = o[0]; pz = o[1]; lut[i] = len; }
     const last = this.pieces[this.pieces.length - 1];
     p.s0 = last ? last.s0 + last.len : 0; p.len = len;
     this.pieces.push(p);
@@ -246,7 +248,10 @@ export class Backrooms {
     const ps = this.pieces;
     let p = ps[ps.length - 1];
     for (const q of ps) if (s < q.s0 + q.len) { p = q; break; }
-    return this._bez(p, clamp((s - p.s0) / p.len), out);
+    const L = clamp(s - p.s0, 0, p.len), lut = p.lut;
+    let i = 1; while (i < LUT && lut[i] < L) i++;
+    const t = (i - 1 + (L - lut[i - 1]) / Math.max(1e-6, lut[i] - lut[i - 1])) / LUT;
+    return this._bez(p, clamp(t), out);
   }
 
   /** Panel brightness 0..1+ for panel j of cell (gx, gz). */

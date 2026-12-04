@@ -387,6 +387,8 @@ export class NeonCircuit {
     const d = K.drive(a, k), t = this.time;
     // gentle weave across the lane at idle, tighter racing line when playing
     this.lateral = Math.sin(t * 0.23) * lerp(1.3, 0.7, k) + Math.sin(t * 0.61) * 0.3;
+    // top speed follows the Feel: at Gentle it stays ~15 % lower, so the long bends never pull hard
+    this.cam.activeSpeed = 30 * (0.82 + 0.18 * d.motion); this.cam.bassBoost = 14 * (0.5 + 0.5 * d.motion);
     this.cam.update(a, k, dt);
     this.cam.target[1] -= 1.6; // look slightly down so the city shows past the barriers
     const bm = d.beatMotion;

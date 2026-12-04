@@ -115,6 +115,23 @@ iterate on it. PS2 mode and the camera feed are moonshots: not scheduled.
   Environments keep the local copies they were built with; only Colour from the Well and Fog Harbour were moved onto Kit v5
   (pixel-diffed: visually identical).
 
+## Landed (2026-12-04): polish + audio tests (branch `claude/polish-tests`)
+
+- **Gentle camera target met everywhere checked:** Ashfall Town 0.011 → 0.002 (step bob was |sin|, a kink at every footfall;
+  now sin²), The Backrooms 0.010 → 0.002 (turn pieces were walked by bezier parameter, ~20 % too fast at each end: a speed kink
+  at every corner; now an arc-length table, 32 samples per piece), Neon Circuit 0.015 → ≤ 0.008 over 8 track positions (not a
+  kink: the steady pull of long bends at ~47 u/s; at Gentle the top speed now sits ~15 % lower, Medium / Punchy unchanged).
+- **`tools/test-audio.mjs`** (39 checks): Analyser + PlayState through a fake AnalyserNode. It found two real issues, both fixed
+  in `js/audio/analyser.js`:
+  - A **sparse intro never started the visuals**: from digital silence the smoothed dB rose from -120, needing ~0.12 s to cross
+    the threshold but ~0.04 s to fall back, so 0.3 s notes with 0.2 s gaps drained the start timer. A sound now rises from
+    20 dB under the threshold (the meter still reads -120 in silence).
+  - **Auto-gain kept adapting for a few frames after each stop** (the smoothed level lags; ~0.4 % drift per song end). The
+    references now adapt only on frames that are themselves above threshold − hysteresis.
+- **`docs/cheat-sheet.html`**: one printable page (A4 / Letter) for the laptop operator: setup checklist, every show key,
+  Feel, what to do when something goes wrong, MIDI. Linked from README "Gig setup".
+- Not verified: the sparse-intro fix with a real band (synthetic signals only).
+
 ## Landed (2026-12-04): soak test + performance (branch `claude/soak-and-perf`)
 
 - **Soak test** `js/dev/soak.js`: a simulated gig through the real frame loop (~40× real time) counting live WebGL objects by

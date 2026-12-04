@@ -100,7 +100,11 @@ export class Analyser {
 
     const rms = Math.sqrt(sq / this.timeBuf.length);
     d.rmsDb = rms > 1e-6 ? 20 * Math.log10(rms) : -120;
-    d.rmsDbSmooth = damp(d.rmsDbSmooth, d.rmsDb, 0.1, dt);
+    // a sound rises from 20 dB under the threshold, not from the -120 of digital silence: otherwise the
+    // smoothed level needs ~0.12 s to cross the threshold but only ~0.04 s to fall back, and a sparse
+    // intro (short notes with gaps) never reads as playing. Silence still reads -120 on the meter.
+    const floor = s.thresholdDb - 20;
+    d.rmsDbSmooth = damp(d.rmsDb > floor ? Math.max(d.rmsDbSmooth, floor) : d.rmsDbSmooth, d.rmsDb, 0.1, dt);
 
     const raw = d.raw;
     raw.level = rms;
@@ -111,9 +115,11 @@ export class Analyser {
 
     // ---- auto gain: track the average of each value while music is present
     const gateOpen = d.rmsDbSmooth > s.thresholdDb;
+    // references adapt only on frames that are themselves sounding (the smoothed level lags a stop by a few frames)
+    const adapt = gateOpen && d.rmsDb > s.thresholdDb - s.hysteresisDb;
     for (const k of ['level', 'bass', 'mid', 'high', 'kick']) {
       if (!s.agc) { this.ref[k] = FIXED_REF[k]; continue; }
-      if (gateOpen) this.ref[k] = damp(this.ref[k], Math.max(raw[k], FIXED_REF[k] * 0.02), s.agcTime, dt);
+      if (adapt) this.ref[k] = damp(this.ref[k], Math.max(raw[k], FIXED_REF[k] * 0.02), s.agcTime, dt);
       this.ref[k] = clamp(this.ref[k], FIXED_REF[k] * 0.02, FIXED_REF[k] * 40);
     }
 
@@ -126,7 +132,7 @@ export class Analyser {
     }
 
     // ---- energy: a few seconds of level against a ~minute reference
-    if (gateOpen) {
+    if (adapt) {
       this.gatedTime += dt;
       this.longRef = damp(this.longRef, Math.max(raw.level, FIXED_REF.level * 0.02), Math.min(45, 3 + this.gatedTime), dt);
     }

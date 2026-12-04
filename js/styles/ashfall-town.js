@@ -300,9 +300,9 @@ export class AshfallTown {
     this.redInst = r.createInstances(MAXSEG);
     this.poolInst = r.createInstances(MAXSEG);
 
-    // walk: slow drift across the street, step bob tied to distance walked
+    // walk: slow drift across the street, step bob tied to distance walked (sin², not |sin|: no kink at each step)
     this.cam = new K.PathRig((s, o) => {
-      o[0] = 0.2 + Math.sin(s * 0.045) * 0.9; o[1] = 1.65 + Math.abs(Math.sin(s * 1.6)) * 0.05; o[2] = -s;
+      o[0] = 0.2 + Math.sin(s * 0.045) * 0.9; o[1] = 1.65 + Math.sin(s * 1.6) ** 2 * 0.05; o[2] = -s;
       return o;
     }, { lookAhead: 9, idleSpeed: 1.1, activeSpeed: 2.6, bassBoost: 1.2, nudge: 0.22, rollKick: 0.04, fovPunch: 4, fov: 62, far: 80 });
 

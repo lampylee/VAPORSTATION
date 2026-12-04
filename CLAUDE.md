@@ -1,7 +1,7 @@
 # Vaporstation — agent notes
 
 Live audio-reactive visualizer with an authentic PS1 look, used fullscreen at gigs.
-Plan: `ROADMAP.md`. **Current status, open items and next steps: `docs/HANDOFF.md`.** User-facing docs: `README.md`. **Building an environment? Read `docs/ENVIRONMENT-GUIDE.md` and copy `js/styles/kit-demo.js`.**
+Plan: `ROADMAP.md`. **Current status, open items and next steps: `docs/HANDOFF.md`.** User-facing docs: `README.md`, printable operator sheet `docs/cheat-sheet.html` (keep it in step with README keys). **Building an environment? Read `docs/ENVIRONMENT-GUIDE.md` and copy `js/styles/kit-demo.js`.**
 
 ## Hard rules
 - Static web app: plain ES modules + WebGL2, **no build step, no runtime dependencies**. Must work fully offline.
@@ -17,7 +17,7 @@ Plan: `ROADMAP.md`. **Current status, open items and next steps: `docs/HANDOFF.m
 - `test.html`: bare pipeline test scene.
 - `?kiosk` (what `kiosk.bat` opens): no panel / cursor, live input on. `sw.js` caches the app for offline use (network first, so edits still show; `?nosw` skips it). `?selftest`: pre-show check (short bench of every style + GPU / audio / MIDI / offline / power report; rewrites the heavy list).
 - Projector: **W** (or the Show card button) opens `output.html`, a second window with only the picture; the laptop then shows the operator view. `kiosk.bat dual` (`?kiosk&dual`) opens it by itself (pop-ups allowed, window management pre-granted). Click the projector window once for fullscreen.
-- Node tests: `node tools/test-output.mjs` (frame guard, health, screen pick), `tools/test-manager.mjs`, `tools/test-conductor.mjs`, `tools/test-shape.mjs` (song shape, groove, beatMotion), `tools/test-safety.mjs` (governor, watchdog), `tools/test-kit.mjs` (`K.BeatGate`).
+- Node tests: `node tools/test-output.mjs` (frame guard, health, screen pick), `tools/test-manager.mjs`, `tools/test-conductor.mjs`, `tools/test-shape.mjs` (song shape, groove, beatMotion), `tools/test-safety.mjs` (governor, watchdog), `tools/test-kit.mjs` (`K.BeatGate`, terrain), `tools/test-audio.mjs` (analyser + play state: silence, auto-gain, beats, clipping, NaN, dropped input, a short gig).
 - `http://localhost:8080/?bench`: cycles every style idle → active with synthetic audio, logs fps / CPU ms / draws / tris via `console.table` and `window.benchResults`. Real fps needs a visible window: the Chrome DevTools MCP opens one (on this laptop it runs on the integrated AMD GPU, a good gig-laptop stand-in; add `cpuThrottlingRate: 4` for a slow CPU). Wait for the result from inside the page, never with a DOM-polling wait (it eats the frame budget when throttled).
 - Soak test (`js/dev/soak.js`, dev only): `(await import('/js/dev/soak.js')).soak(viz, { minutes: 180 })` runs a simulated gig through the real frame loop (~40× real time) and reports live WebGL objects by type, JS heap, broken styles. Counts must stay flat between graphics resets.
 - The Claude browser pane blocks microphone access; test live input in real Chrome.
