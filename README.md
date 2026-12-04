@@ -18,6 +18,9 @@ It must be `localhost` (not a `file://` path), or Chrome won't allow audio input
 
 ## Gig setup (Scarlett 2i2)
 
+**Print this:** `docs/cheat-sheet.html` (open http://localhost:8080/docs/cheat-sheet.html, then Ctrl+P) is a one-page
+sheet for whoever runs the laptop: setup checklist, every show key, and what to do when something goes wrong.
+
 1. Plug the aux send into input 1 (or 2) of the Scarlett. Set the input to **LINE**, not INST, and use the Scarlett's gain knob so the halo stays green/amber, never red.
 2. Open the app, choose the Scarlett in **Device**, and click **Start live input**. Allow the microphone permission. Chrome remembers the permission, and the app remembers the device and reopens it on the next load.
 3. Set **Channel** to the input the aux is plugged into (Input 1 / left). With L+R a single-input signal is 6 dB quieter, which auto-gain hides but the threshold doesn't.
@@ -67,6 +70,7 @@ The input is opened with echo cancellation, noise suppression and auto gain cont
 - Press **D** to watch the state, intensity and beats. Regenerate the track with `node tools/make-demo-track.js`.
 - **Load audio file…** plays any mp3/wav through exactly the same analysis path (and out of your speakers).
 - `http://localhost:8080/?bench` cycles every style idle → full intensity with synthetic music and prints fps / CPU time / draw calls per style to the console. Keep the tab visible while it runs.
+- `node tools/test-audio.mjs` checks the analyser and play state with synthetic signals (silence, quiet vs loud songs, kicks, clipping, a bad driver buffer, an unplugged input, a sparse intro, the 1.2 s stop, a gap).
 - `test.html` is the bare PS1 pipeline on a test scene. Keys: J jitter, A affine, R resolution, D dither, C CRT. Key **0** in the main app shows the same scene.
 
 ## Keys
