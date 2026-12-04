@@ -115,6 +115,22 @@ iterate on it. PS2 mode and the camera feed are moonshots: not scheduled.
   Environments keep the local copies they were built with; only Colour from the Well and Fog Harbour were moved onto Kit v5
   (pixel-diffed: visually identical).
 
+## Landed (2026-12-04): soak test + performance (branch `claude/soak-and-perf`)
+
+- **Soak test** `js/dev/soak.js`: a simulated gig through the real frame loop (~40× real time) counting live WebGL objects by
+  type plus JS heap. 3 simulated hours (44 songs, 30 worlds, palette crossfades, 3 graphics resets): **zero GL objects created
+  during play**, heap flat at 33-42 MB, nothing broken; each reset rebuilds the same set (2830 buffers, 605 textures). No leaks found.
+- **Real-Chrome profiling** via the Chrome DevTools MCP (visible window; it runs on the laptop's integrated AMD Radeon, a fair gig
+  stand-in). Unthrottled: every world 120 fps. With 4× CPU throttling, show mode (panel hidden) stays at 120 fps; the bench's
+  worst 1% lows were Aurora Field 59 and Lost Valley 61, caused by `K.Terrain` rebuilding its whole height grid on every cell
+  crossing and `_scatter` recomputing static per-cell noise / heights every frame.
+- **Fixes (output bit-identical, checked against the old code):** `K.Terrain` reuses the overlapping heights and computes normals
+  once per grid point (3.8× faster rebuild; `tools/test-kit.mjs` checks walked == fresh). New `K.CellCache` (`js/kit/path.js`)
+  for static per-cell scatter data, used by Aurora Field, Drowned Ruins and Lost Valley (update 1.8-2.4× faster). After: every
+  world's 1% low ≥ 92 fps at 4× throttle.
+- A measuring trap: a DevTools `wait_for` (DOM polling) during a throttled bench eats the frame budget and makes every world
+  look like ~40 fps. Wait from inside the page instead.
+
 ## Landed (2026-12-04): hardening pass (branch `claude/hardening-pass`)
 
 - **`K.BeatGate`** (`js/kit/swell.js`) replaces the copy-pasted beat-or-bar snippet in 8 styles. Medium is now deterministic

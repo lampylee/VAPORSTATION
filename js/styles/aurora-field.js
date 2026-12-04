@@ -172,6 +172,22 @@ export class AuroraField {
     this.pineTex = r.texture(snowyPine());
     this.reedTex = r.texture(K.sprites.grass({ ramp: 1, seed: 7 }));
     this.trees = r.createInstances(900);
+    // per-cell forest data never changes: computed once, so _scatter only fades by distance (was most of the frame's CPU)
+    this.treeCells = new K.CellCache((gx, gz) => {
+      const x = (gx + 0.5 + (K.rand2(gx, gz, 5) - 0.5)) * TREE_CELL, z = (gz + 0.5 + (K.rand2(gx, gz, 6) - 0.5)) * TREE_CELL;
+      const dl = Math.hypot(x - LX, z - LZ);
+      if (Math.abs(dl - PATH_R) < 7) return null;                    // keep the glide path clear
+      const inner = dl > LR + 4 && dl < PATH_R - 7 ? 0.22 : 0;
+      const dens = Math.max(inner, smooth(clamp((dl - PATH_R - 6) / 16))) * (0.55 + 0.6 * K.fbm(x * 0.03, z * 0.03, { octaves: 2, seed: 9 }));
+      const h = K.rand2(gx, gz, 1);
+      // a cell is a tree, or (also when the tree pool is full) a reed pair on the shore: both kept, as before
+      const tree = h < dens * 0.9 ? { y: height(x, z) - 0.3, s: 4.5 + K.rand2(gx, gz, 4) * 4.5, shade: 0.75 + K.rand2(gx, gz, 5) * 0.4, ph: h * 50 } : null;
+      const reeds = dl > LR - 1 && dl < LR + 7 && h > 0.55
+        ? [0, 1].map((q) => { const rx = x + (K.rand2(gx, gz, 10 + q) - 0.5) * 3, rz = z + (K.rand2(gx, gz, 12 + q) - 0.5) * 3; return [rx, Math.max(height(rx, rz), LAKE_Y) - 0.1, rz]; })
+        : null;
+      return tree || reeds ? { tree, reeds } : null;
+    }, 8192);
+    this.glintY = new K.CellCache((gx, gz) => { const x = (gx + 0.5 + (K.rand2(gx, gz, 13) - 0.5)) * 2.3, z = (gz + 0.5 + (K.rand2(gx, gz, 14) - 0.5)) * 2.3; return Math.max(height(x, z), LAKE_Y) + 0.06; }, 2048);
     this.reeds = r.createInstances(160);
 
     // ---- aurora
@@ -304,20 +320,13 @@ export class AuroraField {
     K.scatter(e[0], e[2], { cell: TREE_CELL, radius: TREE_RADIUS, seed: 5, jitter: 1 }, (x, z, dist, gx, gz) => {
       const fade = K.fadeOut(dist, TREE_EDGE - 16, TREE_EDGE);
       if (fade <= 0) return;
-      const dl = Math.hypot(x - LX, z - LZ);
-      if (Math.abs(dl - PATH_R) < 7) return;                        // keep the glide path clear
-      // a few lone pines on the inner bank; the forest thickens beyond the glide path, with soft clearings
-      const inner = dl > LR + 4 && dl < PATH_R - 7 ? 0.22 : 0;
-      const dens = Math.max(inner, smooth(clamp((dl - PATH_R - 6) / 16))) * (0.55 + 0.6 * K.fbm(x * 0.03, z * 0.03, { octaves: 2, seed: 9 }));
-      const h = K.rand2(gx, gz, 1);
-      if (h < dens * 0.9 && nt < this.trees.max) {
-        const s = (4.5 + K.rand2(gx, gz, 4) * 4.5) * fade;
-        this.trees.set(nt++, x, height(x, z) - 0.3, z, s * 0.5, 0, 0.75 + K.rand2(gx, gz, 5) * 0.4, h * 50, 2);
-      } else if (dl > LR - 1 && dl < LR + 7 && h > 0.55 && nr < this.reeds.max) {
-        for (let q = 0; q < 2 && nr < this.reeds.max; q++) {
-          const rx = x + (K.rand2(gx, gz, 10 + q) - 0.5) * 3, rz = z + (K.rand2(gx, gz, 12 + q) - 0.5) * 3;
-          this.reeds.set(nr++, rx, Math.max(height(rx, rz), LAKE_Y) - 0.1, rz, 1.1 * fade, 0, 0.7, gx + q * 3, 0.9);
-        }
+      // a few lone pines on the inner bank; the forest thickens beyond the glide path, with soft clearings (static per cell)
+      const c = this.treeCells.get(gx, gz);
+      if (!c) return;
+      const T = c.tree;
+      if (T && nt < this.trees.max) this.trees.set(nt++, x, T.y, z, (T.s * fade) * 0.5, 0, T.shade, T.ph, 2);
+      else if (c.reeds && nr < this.reeds.max) {
+        for (let q = 0; q < 2 && nr < this.reeds.max; q++) { const [rx, ry, rz] = c.reeds[q]; this.reeds.set(nr++, rx, ry, rz, 1.1 * fade, 0, 0.7, gx + q * 3, 0.9); }
       }
     });
     this.trees.upload(nt); this.reeds.upload(nr);
@@ -327,7 +336,7 @@ export class AuroraField {
       if (ng >= this.glints.max) return;
       const r = K.rand2(gx, gz, 2), f = K.fadeOut(dist, 10, 16);
       const tw = Math.pow(Math.max(0, Math.sin(t * (1.2 + r * 3.5) + r * 40)), 10);
-      this.glints.set(ng++, x, Math.max(height(x, z), LAKE_Y) + 0.06, z, 0.11, 0, tw * amt * f, 0, 1);
+      this.glints.set(ng++, x, this.glintY.get(gx, gz), z, 0.11, 0, tw * amt * f, 0, 1);
     });
     this.glints.upload(ng);
   }

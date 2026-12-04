@@ -171,6 +171,16 @@ export class DrownedRuins {
     this.quad = r.createMesh(K.billboardQuad(1, 1));
     this.kelpTex = [r.texture(kelpSprite({ seed: 1 })), r.texture(kelpSprite({ seed: 4 }))];
     this.kelp = [r.createInstances(800), r.createInstances(800)];
+    // per-cell kelp data never changes: computed once (the noise + lane test + height were most of the frame's CPU)
+    this.kelpCells = new K.CellCache((gx, gz) => {
+      const x = (gx + K.rand2(gx, gz, 2)) * KELP_CELL, z = (gz + K.rand2(gx, gz, 3)) * KELP_CELL;
+      const forest = K.fbm(x * 0.03, z * 0.03, { octaves: 2, seed: 12 });
+      if (forest < 0.42 || K.rand2(gx, gz, 1) > (forest - 0.42) * 4.5) return null;
+      const rr = Math.hypot(x, z);
+      if (Math.abs(rr - PATH_R(Math.atan2(z, x))) < 3.5) return null; // keep the swim lane clear
+      const h = 5 + K.rand2(gx, gz, 5) * 8;
+      return { x, y: height(x, z) - 0.3, z, v: K.rand2(gx, gz, 4) > 0.5 ? 1 : 0, shade: 0.75 + K.rand2(gx, gz, 6) * 0.45, ph: K.rand2(gx, gz, 7) * 40, hs: h / 1.8 };
+    }, 8192);
 
     // ---- light shafts, glows, caustics
     this.shaftTex = r.texture(shaftSprite());
@@ -280,16 +290,11 @@ export class DrownedRuins {
     let cx = Math.floor(e[0] / KELP_CELL), cz = Math.floor(e[2] / KELP_CELL);
     const n = [0, 0];
     for (let j = -KELP_RADIUS; j <= KELP_RADIUS; j++) for (let i = -KELP_RADIUS; i <= KELP_RADIUS; i++) {
-      const gx = cx + i, gz = cz + j;
-      const x = (gx + K.rand2(gx, gz, 2)) * KELP_CELL, z = (gz + K.rand2(gx, gz, 3)) * KELP_CELL;
-      const forest = K.fbm(x * 0.03, z * 0.03, { octaves: 2, seed: 12 });
-      if (forest < 0.42 || K.rand2(gx, gz, 1) > (forest - 0.42) * 4.5) continue;
-      const rr = Math.hypot(x, z);
-      if (Math.abs(rr - PATH_R(Math.atan2(z, x))) < 3.5) continue; // keep the swim lane clear
-      const v = K.rand2(gx, gz, 4) > 0.5 ? 1 : 0, inst = this.kelp[v];
-      if (n[v] >= inst.max) continue;
-      const h = 5 + K.rand2(gx, gz, 5) * 8;
-      inst.set(n[v]++, x, height(x, z) - 0.3, z, 1.8, 0, 0.75 + K.rand2(gx, gz, 6) * 0.45, K.rand2(gx, gz, 7) * 40, h / 1.8);
+      const c = this.kelpCells.get(cx + i, cz + j);
+      if (!c) continue;
+      const inst = this.kelp[c.v];
+      if (n[c.v] >= inst.max) continue;
+      inst.set(n[c.v]++, c.x, c.y, c.z, 1.8, 0, c.shade, c.ph, c.hs);
     }
     this.kelp[0].upload(n[0]); this.kelp[1].upload(n[1]);
 
