@@ -187,6 +187,7 @@ export class GraveyardHill {
   static palette = fromKeys('graveyard-hill', 'Graveyard Hill', ['#8c8a80', '#6e6a3c', '#86ffbe', '#16203e']);
 
   init(r) {
+    this.g = new K.MoodGates();   // breakdown dims and calms, a build gathers, a drop opens (Conductor off: unchanged)
     // ---- ground + sky
     this.ground = new K.Terrain(r, { size: 150, cells: 40, height: hill, uvScale: 0.3 });
     this.groundTex = r.texture(groundTex(false));
@@ -307,6 +308,7 @@ export class GraveyardHill {
   }
 
   update(a, k, dt) {
+    this.g.update(a, k, dt);   // section moods (K.MoodGates): light / weather / world gates on k
     this.a = a; this.k = k; this.time += dt;
     const d = K.drive(a, k), t = this.time, cam = this.cam;
     cam.radius = ORBIT + Math.sin(t * 0.045) * 4.5;
@@ -327,7 +329,7 @@ export class GraveyardHill {
     this.bassS = damp(this.bassS, d.bass, 0.5, dt); this.highS = damp(this.highS, d.high, 0.5, dt);
     this.bassM = lerp(this.bassS, d.bass, d.beatMotion); this.highM = lerp(this.highS, d.high, d.beatMotion);
     this.mistRoll += dt * (0.5 + this.bassM * 4);   // integrated phase
-    this.sparkle.update(dt, [eye[0], hill(eye[0], eye[2]), eye[2]], { amount: K.stage(k, 0.35, 0.9) * (0.4 + d.high * 0.9), speed: 1 + this.highM * 2 });
+    this.sparkle.update(dt, [eye[0], hill(eye[0], eye[2]), eye[2]], { amount: K.stage(this.g.weather, 0.35, 0.9) * (0.4 + d.high * 0.9), speed: 1 + this.highM * 2 });
     this._wisps(d);
     this._bats();
     this._mist(d);
@@ -405,7 +407,7 @@ export class GraveyardHill {
 
   render(r) {
     const { col, k } = this, P = this.pal, d = K.drive(this.a, k), eye = this.cam.eye, fl = this.flash.v;
-    const dim = lerp(0.7, 1, k), mistGlow = K.stage(k, 0.25, 1);
+    const dim = lerp(0.7, 1, k), mistGlow = K.stage(this.g.weather, 0.25, 1);
 
     // fog: midnight blue, tinged by the ghost glow as the mist thickens, flickering with the lightning
     scaleColor(col.fog, P.role('fog'), dim);
@@ -437,7 +439,7 @@ export class GraveyardHill {
     r.drawInstanced(this.batMesh, this.bats, { unlit: true, fog: false, tint: col.bat });
 
     // additive last: chapel windows kindle, mist glows, wisps shine through the fog
-    const win = K.stage(k, 0.2, 0.75) * (0.75 + 0.25 * Math.sin(this.time * 3.1) * Math.sin(this.time * 1.7)) + this.flare.v * 0.3 * k;
+    const win = K.stage(this.g.light, 0.2, 0.75) * (0.75 + 0.25 * Math.sin(this.time * 3.1) * Math.sin(this.time * 1.7)) + this.flare.v * 0.3 * k;
     scaleColor(col.glass, P.role('glow'), win * 0.8);
     if (win > 0.002) r.draw(this.glass, this.m, { texture: this.glassTex, unlit: true, additive: true, fog: false, fade: [30, 70], tint: col.glass });
     mixColor(col.mist, P.color(R(3, 3)), P.role('glow'), mistGlow * 0.55);

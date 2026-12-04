@@ -159,6 +159,7 @@ export class GreenhouseDusk {
   static palette = fromKeys('greenhouse-dusk', 'Greenhouse at Dusk', ['#5e9c8a', '#4f8a3c', '#ffb45a', '#36426e']);
 
   init(r) {
+    this.g = new K.MoodGates();   // breakdown dims and calms, a build gathers, a drop opens (Conductor off: unchanged)
     this.sky = new K.Sky(r, { stars: 110, moon: true, moonDir: [0.45, 0.3, 1], moonSize: 5, clouds: 4, moonTexture: K.sprites.moon({ ramp: 3 }) });
 
     // outside: dim ground and a ring of dark trees beyond the glass
@@ -317,6 +318,7 @@ export class GreenhouseDusk {
   }
 
   update(a, k, dt) {
+    this.g.update(a, k, dt);   // section moods (K.MoodGates): light / weather / world gates on k
     this.k = k; this.time += dt;
     const d = (this.d = K.drive(a, k)), t = this.time;
     const b = this.breath.update(a, dt);
@@ -342,7 +344,7 @@ export class GreenhouseDusk {
 
     // bulbs: a few glow at idle, the rest come on beam by beam; the pulse adds on top
     this.bulb.forEach((B, i) => {
-      const lit = Math.max(B.idle ? 0.8 : 0.03, K.stage(k, B.on, B.on + 0.16));
+      const lit = Math.max(B.idle ? 0.8 : 0.03, K.stage(this.g.light, B.on, B.on + 0.16));
       const lv0 = lit * (0.82 + 0.18 * b + 0.04 * Math.sin(t * 1.3 + B.ph)), pl = this.pulses.at(B.s) * (0.25 + lit * 0.6);
       const lvl = lv0 + pl, lvSize = lv0 + pl * d.beatMotion + (1 - d.beatMotion) * d.groove * 0.1;   // the pulse brightens; it only swells the halo at Punchy
       this.bulbs.set(i, B.x, B.y - 0.17, B.z, 0.15, 0, 0.3 + lvl * 0.85, 0, 1.4);
@@ -355,7 +357,7 @@ export class GreenhouseDusk {
 
     // light shafts lean in one after another with the swell, breathing slowly
     this.shaft.forEach((S, i) => {
-      const v = K.stage(k, S.on, S.on + 0.25) * (0.7 + 0.3 * b);
+      const v = K.stage(this.g.light, S.on, S.on + 0.25) * (0.7 + 0.3 * b);
       this.shafts.set(i, S.x, 0, S.z, 2.8, 0, v, 0, 2.8, 0, -0.32);   // all lean the same way: low light from one side
     });
     this.shafts.upload(this.shaft.length);
@@ -383,7 +385,7 @@ export class GreenhouseDusk {
     this.cam.apply(r);
     r.setFog(col.fog, 7, lerp(44, 60, k));
     // the light warms up as the bulbs come on
-    const warm = K.stage(k, 0.2, 1) * 0.55, L = P.role('light'), A = P.color(R(2, 2));
+    const warm = K.stage(this.g.world, 0.2, 1) * 0.55, L = P.role('light'), A = P.color(R(2, 2));
     for (let i = 0; i < 3; i++) col.warm[i] = lerp(L[i], A[i], warm);
     r.setLight([0.35, -0.8, 0.45], scaleColor(col.light, col.warm, lerp(0.38, 0.72, k)), scaleColor(col.amb, P.role('ambient'), 0.52));
     col.tint[0] = col.tint[1] = col.tint[2] = dim;

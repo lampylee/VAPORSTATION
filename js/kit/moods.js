@@ -48,3 +48,40 @@ export class Moods {
     return this.v;
   }
 }
+
+/** The shared gate values MoodGates eases between (multipliers on k; base = 1 = the world's own look). */
+export const GATE_STATES = {
+  still:  { light: 0.45, weather: 0.55, world: 0.7 },
+  base:   { light: 1,    weather: 1,    world: 1 },
+  gather: { light: 1.25, weather: 1.2,  world: 1.12 },
+  full:   { light: 1.5,  weather: 1.4,  world: 1.3 },
+};
+
+/**
+ * Kit v9: the quick way to give a world section moods without bespoke states. Three gated
+ * intensities, each clamp(k × gate) with the gate eased by section through K.Moods:
+ *   .light    lamps, windows, glows, things that light up one by one
+ *   .weather  particles, storms, mist amounts
+ *   .world    the world's big transform (rust, warp, eclipse, power coming on)
+ * Feed them into stage() in place of k (`K.stage(this.g.light, 0.2, 0.6)`), never multiply stage()'s
+ * output. At a breakdown the world dims and calms (still), a build gathers, a drop opens fully;
+ * groove and Conductor off give exactly the old look (all gates 1). k = 0 stays calm (0 × gate).
+ * `states` overrides per world: `new K.MoodGates({ still: { light: 0.3 } })`; opts go to Moods.
+ *
+ *   this.g = new K.MoodGates();
+ *   update: this.g.update(audio, k, dt);   // then this.g.light / .weather / .world (also .m = raw gates)
+ */
+export class MoodGates extends Moods {
+  constructor(states = {}, opts = {}) {
+    const merged = {};
+    for (const name of new Set([...Object.keys(GATE_STATES), ...Object.keys(states)])) merged[name] = { ...GATE_STATES[name], ...states[name] };
+    super(merged, { dropEase: 3, ...opts });
+    this.light = 0; this.weather = 0; this.world = 0; this.m = null;
+  }
+  update(audio, k, dt) {
+    const m = this.m = super.update(audio, dt);
+    const c = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
+    this.light = c(k * m.light); this.weather = c(k * m.weather); this.world = c(k * m.world);
+    return this;
+  }
+}

@@ -93,7 +93,7 @@ export class CameraRig {
     }
     if (audio.drop && k > 0.05) {
       this.dropT = Math.max(this.dropT, 0.6 * 1.6 * k * feel.motion); this.dropHold = 0.3;
-      this.nudge.kick(this.nudgeAmt * 9 * k * feel.motion * 0.6);
+      this.nudge.kick(this.nudgeAmt * 9 * k * feel.motion * 0.6 * bm);   // a spring kick is an impulse: none at Gentle (the FOV release stays)
     }
     if (this.dropHold > 0) this.dropHold -= dt;
     else this.dropT *= Math.exp(-dt / (0.18 * feel.decay));
@@ -143,8 +143,15 @@ export class DollyRig extends CameraRig {
     const h = this.heightOffset - 0.5 * this.close;   // close framing: a little lower (the ground clamp below still applies)
     this.eye[1] += h; this.target[1] += h * 0.8;
     if (this.groundFn) {
-      const g = this.groundFn(this.eye[0], this.eye[2]) + this.minClearance;
-      if (this.eye[1] < g) this.eye[1] = g;
+      // soft floor: the lift needed to clear the ground (a smooth max, width 0.8) is eased over ~0.2 s,
+      // so the eye never kinks where the path meets the clearance line or the terrain's own slope
+      // changes (the old hard clamp gave one-frame acceleration spikes). It may dip at most half of
+      // the clearance into it for a moment; never closer.
+      const g = this.groundFn(this.eye[0], this.eye[2]) + this.minClearance, y = this.eye[1], w = 0.8;
+      const hh = Math.max(w - Math.abs(y - g), 0) / w;
+      const lift = Math.max(y, g) + hh * hh * w * 0.25 - y;
+      this.floorLift = this.snapped || this.floorLift === undefined ? lift : damp(this.floorLift, lift, 0.2, dt);
+      this.eye[1] = Math.max(y + this.floorLift, g - this.minClearance * 0.5);
     }
   }
 }

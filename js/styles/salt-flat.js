@@ -159,7 +159,7 @@ export class SaltFlat {
     // the drop's dust storm: a taller, coarser layer of tan dust (mood-only, × k)
     this.storm = new K.Particles(r, 'dust', { count: 800, color: R(0, 2), size: 0.1, vel: [0.5, 0.04, 0.08], jitter: [0.35, 0.12, 0.3], wobble: 0.4, area: [30, 3.5, 30], yOffset: -0.2, additive: false });
     this.puff = new K.Envelope(0.6);
-    this.bar = new K.BarClock({ minGap: 1 });   // Gentle: one dust ring per bar instead of per beat
+    this.gate = new K.BeatGate();   // Gentle: one dust ring per bar instead of per beat
 
     this.m = mat4.create();
     this.time = 0; this.k = 0; this.en = 0; this.shimmer = 0.12; this.yaw = 0; this.mirU = 0;
@@ -203,9 +203,9 @@ export class SaltFlat {
     this._wobble();
 
     // beat: a soft ring of dust kicked up somewhere ahead, scaled by accent. Gentle: one per bar
-    const bm = d.beatMotion, barFire = this.bar.update(a, dt);
+    const bm = d.beatMotion, gate = this.gate.update(a, k, dt);
     if (d.beat) this.puff.trigger(k);                             // light only
-    if ((d.beat && Math.random() < bm) || (barFire && bm < 1 && k > 0.05)) {
+    if (gate.fire) {
       const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw), dist = 11 + Math.random() * 8, side = (Math.random() - 0.5) * 10;
       const x = e[0] + fx * dist - fz * side, z = e[2] + fz * dist + fx * side;
       this.rings.push({ x, y: height(x, z), z, size: (7 + Math.random() * 5) * (0.55 + 0.45 * d.accent) * (0.6 + 0.4 * k) * m.ringGate, amp: (0.35 + 0.65 * d.accent) * k, t: 0 });

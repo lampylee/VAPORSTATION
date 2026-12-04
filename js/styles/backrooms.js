@@ -155,6 +155,7 @@ export class Backrooms {
   static palette = fromKeys('backrooms', 'The Backrooms', ['#d2bc5c', '#b39e72', '#fbf7e2', '#d3c994']);
 
   init(r) {
+    this.g = new K.MoodGates();   // breakdown dims and calms, a build gathers, a drop opens (Conductor off: unchanged)
     this.meshes = {
       floor: r.createMesh(slabGeo(0, true, C / 1.5, C / 1.5, 4)),
       ceil: r.createMesh(slabGeo(H, false, C / 2.4, C / 1.2, 3)),
@@ -271,6 +272,7 @@ export class Backrooms {
 
   // ---- update -------------------------------------------------------------------
   update(a, k, dt) {
+    this.g.update(a, k, dt);   // section moods (K.MoodGates): light / weather / world gates on k
     this.a = a; this.k = k; this.time += dt; this.dt = dt;
     this.d = K.drive(a, k);
     this._update(dt);
@@ -281,7 +283,7 @@ export class Backrooms {
     this.runs.update(k, dt);
     this.buzz.update(dt);
     const br = this.breath.update(a, dt);
-    this.waveAmp = damp(this.waveAmp, K.stage(k, 0.45, 1) * (0.05 + 0.06 * br), 0.6, dt);
+    this.waveAmp = damp(this.waveAmp, K.stage(this.g.world, 0.45, 1) * (0.05 + 0.06 * br), 0.6, dt);
 
     // walk the chain
     if (dt > 0) this.cam.update(a, k, dt);
@@ -368,7 +370,7 @@ export class Backrooms {
     scaleColor(col.fog, P.role('fog'), dim);
     r.clear(col.fog);
     this.cam.apply(r);
-    const far = lerp(22, 44, K.stage(k, 0.05, 0.9));
+    const far = lerp(22, 44, K.stage(this.g.weather, 0.05, 0.9));
     r.setFog(col.fog, 2.5, far);
     r.setLight([0.35, -0.8, 0.45], scaleColor(col.light, P.role('light'), 0.38 * dim), scaleColor(col.amb, P.role('ambient'), 0.72 * dim));
     r.setJitterBoost(lerp(d.energy, d.bass, d.beatMotion) * 0.35 + k * 0.04);       // the hum
@@ -381,7 +383,7 @@ export class Backrooms {
     L.apply(r, col.focus, this.dt || 1 / 60);
 
     const wave = this.waveAmp > 0.002 ? [this.waveAmp, 0.33, 0.55] : null;
-    const id = mat4.identity(this.m), damp2 = K.stage(k, 0.3, 1) * 0.5;
+    const id = mat4.identity(this.m), damp2 = K.stage(this.g.world, 0.3, 1) * 0.5;
     const o = { texture: X.wall, texture2: X.wall2, blend: damp2, wave, model: id };
     r.drawInstanced(M.floor, I.floor, { texture: X.carpet, texture2: X.carpet2, blend: damp2, wave });
     r.drawInstanced(M.ceil, I.ceil, { texture: X.ceil, wave });

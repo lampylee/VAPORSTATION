@@ -106,6 +106,7 @@ export class FogHarbour {
   static palette = fromKeys('fog-harbour', 'Fog Harbour', ['#6b5a43', '#56626a', '#c9dc6a', '#4a5a50']);
 
   init(r) {
+    this.g = new K.MoodGates();   // breakdown dims and calms, a build gathers, a drop opens (Conductor off: unchanged)
     this.ground = new K.Terrain(r, { size: 170, cells: 32, height, uvScale: 0.3 });
     this.groundTex = r.texture(blotch({ ramp: 0, scale: 8, seed: 11, minShade: 1, noise: 0.1 }));
     this.sky = new K.Sky(r, { stars: 30, moon: true, moonDir: [0.5, 0.16, -1], moonSize: 3.6, clouds: 5, moonTexture: K.sprites.moon({ ramp: 3 }) });
@@ -219,7 +220,7 @@ export class FogHarbour {
     this.lampInst.upload(this.lamps.length);
     this.lights = new K.LightSet({ reach: 10 });
     this.beatSwing = [new K.Pendulum(1.45, 0.32, 0.45), new K.Pendulum(1.3, 0.36, 0.4)];
-    this.bar = new K.BarClock({ minGap: 1 });   // Gentle: the reef ripple opens once per bar, not per beat
+    this.gate = new K.BeatGate();   // Gentle: the reef ripple opens once per bar, not per beat
     this.breeze = [new K.Pendulum(1.6, 0.4, 0.25), new K.Pendulum(1.5, 0.45, 0.25)];
 
     // ---- glows (lamps, house halos, eyes) + glints, one draw each
@@ -292,10 +293,11 @@ export class FogHarbour {
   }
 
   update(a, k, dt) {
+    this.g.update(a, k, dt);   // section moods (K.MoodGates): light / weather / world gates on k
     this.a = a; this.k = k; this.time += dt; this.dt = dt;
     const d = K.drive(a, k), t = this.time, bm = d.beatMotion;
     const bass = lerp(d.energy, d.bass, bm);   // Gentle: slow energy, Punchy: the raw bass
-    const barFire = this.bar.update(a, dt);
+    const gate = this.gate.update(a, k, dt);
     this.cam.update(a, k, dt);
     const eye = this.cam.eye;
     this.ground.follow(eye[0], eye[2]);
@@ -304,7 +306,7 @@ export class FogHarbour {
 
     // ---- beat: the pier lamp swings, a ripple opens at the reef
     if (d.beat) for (const p of this.beatSwing) p.push((Math.sign(p.v) || 1) * 0.32 * d.motion * k * bm);
-    if (bm >= 0.5 ? d.beat : barFire && k > 0.05) {   // ripple at the reef: every beat at Punchy / Medium, once per bar at Gentle
+    if (gate.fire) {   // ripple at the reef: every beat at Punchy, every other at Medium, once per bar at Gentle
       const rx = -30 + K.rand2(a.beatCount | 0, 3, 7) * 50, rz = 29 + (K.rand2(a.beatCount | 0, 4, 7) - 0.5) * 8;
       this.ripples.spawn(rx, WATER + 0.02, rz, 4 + 3 * k, (0.45 + 0.55 * k) * Math.min(1, d.accent));
     }
@@ -339,7 +341,7 @@ export class FogHarbour {
     // ---- lamps and lanterns
     let nt = 0;
     this.lamps.forEach((L, i) => {
-      const on = Math.max(L.idle, K.stage(k, L.from, L.from + 0.15));
+      const on = Math.max(L.idle, K.stage(this.g.light, L.from, L.from + 0.15));
       const sw = i === 0 ? this.beatSwing : this.breeze, c = Math.cos(L.ph), s = Math.sin(L.ph);
       const rx = i === 0 ? sw[0].x : sw[0].x * c - sw[1].x * s, rz = i === 0 ? sw[1].x : sw[1].x * c + sw[0].x * s;
       const flick = 0.88 + 0.12 * Math.sin(t * 9 + L.ph * 3) * Math.sin(t * 5.3 + L.ph);
@@ -422,7 +424,7 @@ export class FogHarbour {
     const dim = lerp(0.62, 1, k);
     // the fog takes on the lamp colour as the swell peaks
     scaleColor(col.fog, P.role('fog'), dim);
-    mixColor(col.fog, col.fog, P.role('glow'), K.stage(k, 0.45, 1) * 0.16);
+    mixColor(col.fog, col.fog, P.role('glow'), K.stage(this.g.weather, 0.45, 1) * 0.16);
     r.clear(col.fog);
     this.cam.apply(r);
     r.setFog(col.fog, 5, lerp(40, 58, k));
@@ -465,7 +467,7 @@ export class FogHarbour {
 
     // 4) low mist banks: a faint additive glow (screen-door mist reads as a dotted fence at 320x240),
     //    taking on the lamp colour at the top of the swell
-    mixColor(col.mist, scaleColor(col.mist, P.role('fog'), 0.22), P.role('glow'), K.stage(k, 0.4, 1) * 0.12 + d.pulse * 0.02);
+    mixColor(col.mist, scaleColor(col.mist, P.role('fog'), 0.22), P.role('glow'), K.stage(this.g.weather, 0.4, 1) * 0.12 + d.pulse * 0.02);
     r.drawInstanced(this.quad, this.mistInst, { texture: this.mistTex, billboard: 1, unlit: true, additive: true, fog: false, depthWrite: false, fade: [18, 70], tint: col.mist });
   }
 

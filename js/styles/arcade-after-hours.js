@@ -192,6 +192,7 @@ export class ArcadeAfterHours {
   static palette = fromKeys('arcade-after-hours', 'Arcade After Hours', ['#5a2a7a', '#3fb8c4', '#ff4fa3', '#0a0710'], { glow: R(2, 2), flash: R(2, 3) });
 
   init(r) {
+    this.g = new K.MoodGates();   // breakdown dims and calms, a build gathers, a drop opens (Conductor off: unchanged)
     this.r = r;
     // ---- hall shell (planes follow the camera, snapped to their texture period)
     this.floorMesh = r.createMesh(gridXZ(-WALL_X, WALL_X, -52, 8, 0, 2, 4));
@@ -287,6 +288,7 @@ export class ArcadeAfterHours {
   }
 
   update(a, k, dt) {
+    this.g.update(a, k, dt);   // section moods (K.MoodGates): light / weather / world gates on k
     this.a = a; this.k = k; this.time += dt; this.dt = dt;
     const d = K.drive(a, k);
     this.cam.update(a, k, dt);
@@ -302,7 +304,7 @@ export class ArcadeAfterHours {
     if (d.beat) { this.flash.trigger(k); this.step++; this.stepClock = 0; }
     this.flash.update(dt);
     // tiles also chase on their own once the band is going (so a quiet beat-less groove still moves)
-    const chase = K.stage(k, 0.2, 0.65);
+    const chase = K.stage(this.g.light, 0.2, 0.65);
     this.stepClock += dt * chase * 2.5;
     if (this.stepClock > 1) { this.stepClock = 0; this.step++; }
 
@@ -385,7 +387,7 @@ export class ArcadeAfterHours {
     const cab = (x, z, rot, lane, i, j, detail) => {
       const h = K.rand2(i * 3 + j, lane, 21), v = Math.floor(K.rand2(i * 3 + j, lane, 22) * 4) % 4;
       // cabinets power on row by row (inner rows first), staggered along each row
-      const from = 0.04 + lane * 0.13 + h * 0.12, p = K.stage(k, from, from + 0.12);
+      const from = 0.04 + lane * 0.13 + h * 0.12, p = K.stage(this.g.light, from, from + 0.12);
       const flick = p < 0.98 ? (K.rand2(i * 3 + j, Math.floor(t * 12), 23) > 0.45 ? 1 : 0.35) : 1;
       const hiFlick = 1 - d.high * 0.3 * K.rand2(i * 3 + j, Math.floor(t * 20), 24);
       const scr = (0.42 + 0.12 * Math.sin(t * 0.8 + h * 6) + p * 0.55 * flick + fl * 0.45 * p) * hiFlick;
@@ -412,7 +414,7 @@ export class ArcadeAfterHours {
       // ceiling tubes: each segment flickers to life at its own point in the swell
       const zc = -(z0 + SEG / 2);
       [-3.9, 0, 3.9].forEach((x, n) => {
-        const th = 0.08 + K.rand2(i, n, 31) * 0.5, on = K.stage(k, th, th + 0.14);
+        const th = 0.08 + K.rand2(i, n, 31) * 0.5, on = K.stage(this.g.light, th, th + 0.14);
         const fl2 = on > 0.02 && on < 0.97 ? (K.rand2(i * 3 + n, Math.floor(t * 14), 32) > 0.5 ? 1 : 0.15) : 1;
         const night = n === 1 && ((i % 4) + 4) % 4 === 0 ? 0.35 : 0; // a few night lights stay on at idle
         const b = Math.max(night, on * fl2) * (1 + d.pulse * 0.25) * (1 - d.high * 0.15 * K.rand2(i, Math.floor(t * 24), n));
@@ -421,7 +423,7 @@ export class ArcadeAfterHours {
         if (n === 1 && i % 2 === 0) cand(i * 4 + 1, 0, TUBE_Y - 0.5, zc, 1, b);
       });
       if (i % 2 === 0) {
-        const th = 0.25 + K.rand2(i, 9, 33) * 0.45, on = K.stage(k, th, th + 0.12);
+        const th = 0.25 + K.rand2(i, 9, 33) * 0.45, on = K.stage(this.g.light, th, th + 0.12);
         const fl2 = on > 0.02 && on < 0.97 ? (K.rand2(i, Math.floor(t * 11), 34) > 0.5 ? 1 : 0.2) : 1;
         this.crossInst.set(cnt.cross++, 0, TUBE_Y + 0.08, -z0, 1, 0, 0.06 + on * fl2 * 0.94);
       }
@@ -430,7 +432,7 @@ export class ArcadeAfterHours {
     for (let v = 0; v < 4; v++) { this.screenInst[v].upload(cnt.scr[v]); this.marqInst[v].upload(cnt.mq[v]); }
     this.longInst.upload(cnt.long); this.crossInst.upload(cnt.cross); this.glowInst.upload(cnt.glow);
 
-    const stagger = (sign, from, span, idle) => sign.setAll((n, N) => Math.max(idle, K.stage(k, from + (n / N) * span, from + 0.06 + (n / N) * span)) * (0.9 + 0.1 * Math.sin(t * 15 + n * 2.3) - d.high * 0.15 * K.rand2(n, Math.floor(t * 18), 41)) + d.pulse * 0.4);
+    const stagger = (sign, from, span, idle) => sign.setAll((n, N) => Math.max(idle, K.stage(this.g.light, from + (n / N) * span, from + 0.06 + (n / N) * span)) * (0.9 + 0.1 * Math.sin(t * 15 + n * 2.3) - d.high * 0.15 * K.rand2(n, Math.floor(t * 18), 41)) + d.pulse * 0.4);
     stagger(this.signPrizes, 0.25, 0.2, 0.12);
     stagger(this.signDance, 0.4, 0.2, 0);
     stagger(this.signTokens, 0.5, 0.2, 0.06);
@@ -438,7 +440,7 @@ export class ArcadeAfterHours {
 
   render(r) {
     const { col, k } = this, P = this.pal, d = K.drive(this.a, k);
-    const dlv = (0.75 + d.bass * 0.7 + d.pulse * 0.2) * K.stage(k, 0.3, 0.8);
+    const dlv = (0.75 + d.bass * 0.7 + d.pulse * 0.2) * K.stage(this.g.light, 0.3, 0.8);
     const dim = lerp(0.62, 1, k);
     scaleColor(col.fog, P.role('fog'), dim);
     r.clear(col.fog);
@@ -459,7 +461,7 @@ export class ArcadeAfterHours {
     // hall shell
     const zf = Math.round(-this.cam.s / 4) * 4;
     mat4.trs(m, 0, 0, zf, 0, 0, 0);
-    r.draw(this.floorMesh, m, { texture: this.carpetTex, texture2: this.carpetLit, blend: K.stage(k, 0.25, 0.85), tint: col.tint });
+    r.draw(this.floorMesh, m, { texture: this.carpetTex, texture2: this.carpetLit, blend: K.stage(this.g.world, 0.25, 0.85), tint: col.tint });
     r.draw(this.ceilMesh, m, { texture: this.ceilTex, tint: col.tint });
     r.draw(this.wallL, m, { texture: this.wallTex, tint: col.tint });
     r.draw(this.wallR, m, { texture: this.wallTex, tint: col.tint });

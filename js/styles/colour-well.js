@@ -47,6 +47,7 @@ export class ColourWell {
   static palette = fromKeys('colour-well', 'Colour from the Well', ['#6f655a', '#8c8448', '#d870ff', '#141a2c']);
 
   init(r) {
+    this.g = new K.MoodGates();   // breakdown dims and calms, a build gathers, a drop opens (Conductor off: unchanged)
     this.height = height;
     this.m = mat4.create();
     this.I = mat4.create();
@@ -177,7 +178,7 @@ export class ColourWell {
 
     this.breath = new K.Breath({ beats: 8, period: 9 });
     this.rimPulse = new K.Envelope(0.6);
-    this.bar = new K.BarClock({ minGap: 1 });   // Gentle: the colour's ring runs out once per bar, not per beat
+    this.gate = new K.BeatGate();   // Gentle: the colour's ring runs out once per bar, not per beat
     this.front = FRONT_IDLE; this.shaft = 0;
     this.time = 0; this.k = 0; this.a = null;
     this.col = { fog: [0, 0, 0], tint: [0, 0, 0], light: [0, 0, 0], amb: [0, 0, 0], glow: [0, 0, 0], zen: [0, 0, 0], win: [0, 0, 0], w: [1, 1, 1], tmp: [0, 0, 0], dim: [0, 0, 0], one: [1, 1, 1] };
@@ -208,14 +209,15 @@ export class ColourWell {
   }
 
   update(a, k, dt) {
+    this.g.update(a, k, dt);   // section moods (K.MoodGates): light / weather / world gates on k
     this.a = a; this.k = k; this.time += dt;
     const d = K.drive(a, k), bm = d.beatMotion;
     const midA = lerp(d.energy, d.mid, bm), highA = lerp(d.energy, d.high, bm), lvlA = lerp(d.energy, d.level, bm);   // Gentle: slow energy, Punchy: the raw bands
 
     // the blight front glides with intensity (never jumps), and sinks back when it falls
-    const target = lerp(FRONT_IDLE, FRONT_FULL, K.stage(k, 0.05, 0.95));
+    const target = lerp(FRONT_IDLE, FRONT_FULL, K.stage(this.g.world, 0.05, 0.95));
     this.front = damp(this.front, target, this.front < target ? 2.2 : 3.5, dt);
-    this.shaft = damp(this.shaft, K.stage(k, 0.68, 1), 1.4, dt);
+    this.shaft = damp(this.shaft, K.stage(this.g.world, 0.68, 1), 1.4, dt);
     this.breath.update(a, dt);
 
     // camera arc
@@ -230,8 +232,7 @@ export class ColourWell {
     cam.target[0] = 0; cam.target[1] = 1.3 + this.camLift * 6.5; cam.target[2] = -2;
 
     // beat: a ring of the colour runs out across the field
-    const barFire = this.bar.update(a, dt);
-    if (bm >= 0.5 ? d.beat : barFire && k > 0.05) {   // Punchy / Medium: every beat; Gentle: once per bar
+    if (this.gate.update(a, k, dt).fire) {   // Punchy: every beat; Medium: every other; Gentle: once per bar
       const amp = clamp(0.5 + 0.5 * k) * Math.min(1, d.accent);
       const size = lerp(18, 70, k);
       this.ripples.spawn(0, 0.14, 0, size, amp);
@@ -260,7 +261,7 @@ export class ColourWell {
     // motes rise over the blighted ground; sparks pour up the shaft
     this.center[1] = 0;
     this.motes.p.flickerRate = 1.4 + d.high * 6;
-    this.motes.update(dt, this.center, { amount: 0.05 + 0.9 * K.stage(k, 0.08, 0.8), speed: 0.6 + lvlA * 0.8 });
+    this.motes.update(dt, this.center, { amount: 0.05 + 0.9 * K.stage(this.g.weather, 0.08, 0.8), speed: 0.6 + lvlA * 0.8 });
     this.sparks.update(dt, this.center, { amount: 0.04 + 0.9 * this.shaft, speed: 0.5 + this.shaft * 0.8 + highA * 0.4 });
   }
 
@@ -278,7 +279,7 @@ export class ColourWell {
 
     r.setFog(col.fog, 6, lerp(46, 64, k));
     // the moonless farm is lit faintly from above; the colour bleeds into the light as it rises
-    const lc = P.role('light'), gc = P.role('glow'), lt = K.stage(k, 0.2, 1) * 0.55;
+    const lc = P.role('light'), gc = P.role('glow'), lt = K.stage(this.g.light, 0.2, 1) * 0.55;
     for (let i = 0; i < 3; i++) col.light[i] = lerp(lc[i] * 0.5, gc[i] * 0.75, lt);
     // low and from behind the camera arc, so upright cards (grass, trees) catch it as well as the ground
     r.setLight([0.3, -0.6, -0.75], col.light, scaleColor(col.amb, P.role('ambient'), lerp(0.42, 0.52, k)));
@@ -303,7 +304,7 @@ export class ColourWell {
     r.draw(this.frameMesh, this.I, { texture: this.plankTex, tint: col.tint });
     r.draw(this.wellDark, this.I, { texture: this.darkTex, unlit: true, tint: col.tint });
     // the windows take the colour, first the house then the barn loft
-    const winHouse = 0.05 + K.stage(k, 0.3, 0.75) * (0.7 + 0.15 * this.breath.v), winBarn = 0.03 + K.stage(k, 0.5, 0.9) * 0.6;
+    const winHouse = 0.05 + K.stage(this.g.light, 0.3, 0.75) * (0.7 + 0.15 * this.breath.v), winBarn = 0.03 + K.stage(this.g.light, 0.5, 0.9) * 0.6;
     col.win[0] = col.win[1] = col.win[2] = winHouse;
     r.draw(this.houseWin, this.houseM, { texture: this.windowTex, unlit: true, tint: col.win });
     col.w[0] = col.w[1] = col.w[2] = winBarn;

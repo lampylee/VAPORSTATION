@@ -65,6 +65,7 @@ export class EmberVigil {
   static palette = fromKeys('ember-vigil', 'Ember Vigil', ['#8a8496', '#6b4a3a', '#ff8a3c', '#141428'], { glow: R(2, 3), flash: R(2, 3) });
 
   init(r) {
+    this.g = new K.MoodGates();   // breakdown dims and calms, a build gathers, a drop opens (Conductor off: unchanged)
     this.t = 0; this.k = 0; this.eclipse = 0; this.rise = 0; this.energy = 0;
     this.cam = new VigilRig();
     this.sky = new K.Sky(r, { stars: 220 });
@@ -295,12 +296,13 @@ export class EmberVigil {
   }
 
   update(audio, k, dt) {
+    this.g.update(audio, k, dt);   // section moods (K.MoodGates): light / weather / world gates on k
     this.t += dt; this.k = k;
     const a = K.drive(audio, k);
     this.energy = damp(this.energy, (audio.energy ?? audio.level ?? 0) * k, 1.5, dt);
     this.cam.update(audio, k, dt);
-    this.eclipse = damp(this.eclipse, K.stage(k, 0.32, 0.85), 4, dt);
-    this.rise = damp(this.rise, K.stage(k, 0.74, 1), 5, dt);
+    this.eclipse = damp(this.eclipse, K.stage(this.g.world, 0.32, 0.85), 4, dt);
+    this.rise = damp(this.rise, K.stage(this.g.world, 0.74, 1), 5, dt);
     // fire: breathes at idle, roars with the song; beats throw ember bursts
     const burst = audio.beat && k > 0.05 ? (0.35 + 0.65 * k) * (audio.accent ?? 1) * a.beatMotion : 0;   // flame scale + ember gust are beat motion
     this.fire.update(dt, { level: lerp(0.72, 1.3, Math.max(k * 0.7, this.energy)) + lerp(a.energy, a.bass, a.beatMotion) * 0.15 + (1 - a.beatMotion) * a.groove * 0.06, burst });
@@ -327,7 +329,7 @@ export class EmberVigil {
     }
     this.bellEnv.update(dt);
     // lightning behind the keep: at most once a bar, only near the top of the swell
-    if (this.boltClock.update(audio, dt) && k > 0.65 && Math.random() < (0.22 + 0.4 * K.stage(k, 0.7, 1)) * Math.min(1, audio.accent ?? 1)) {
+    if (this.boltClock.update(audio, dt) && k > 0.65 && Math.random() < (0.22 + 0.4 * K.stage(this.g.weather, 0.7, 1)) * Math.min(1, audio.accent ?? 1)) {
       const x0 = (Math.random() - 0.5) * 120;
       this.bolt.strike([x0, 150, KEEP_Z - 70], [x0 * 0.3 + (Math.random() - 0.5) * 30, CRAG_TOP + 4, KEEP_Z - 25]);
     }

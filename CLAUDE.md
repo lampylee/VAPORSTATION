@@ -17,7 +17,7 @@ Plan: `ROADMAP.md`. **Current status, open items and next steps: `docs/HANDOFF.m
 - `test.html`: bare pipeline test scene.
 - `?kiosk` (what `kiosk.bat` opens): no panel / cursor, live input on. `sw.js` caches the app for offline use (network first, so edits still show; `?nosw` skips it). `?selftest`: pre-show check (short bench of every style + GPU / audio / MIDI / offline / power report; rewrites the heavy list).
 - Projector: **W** (or the Show card button) opens `output.html`, a second window with only the picture; the laptop then shows the operator view. `kiosk.bat dual` (`?kiosk&dual`) opens it by itself (pop-ups allowed, window management pre-granted). Click the projector window once for fullscreen.
-- Node tests: `node tools/test-output.mjs` (frame guard, health, screen pick), `tools/test-manager.mjs`, `tools/test-conductor.mjs`, `tools/test-shape.mjs` (song shape, groove, beatMotion).
+- Node tests: `node tools/test-output.mjs` (frame guard, health, screen pick), `tools/test-manager.mjs`, `tools/test-conductor.mjs`, `tools/test-shape.mjs` (song shape, groove, beatMotion), `tools/test-safety.mjs` (governor, watchdog), `tools/test-kit.mjs` (`K.BeatGate`).
 - `http://localhost:8080/?bench`: cycles every style idle → active with synthetic audio, logs fps / CPU ms / draws / tris via `console.table` and `window.benchResults`.
 - The Claude browser pane blocks microphone access; test live input in real Chrome.
 

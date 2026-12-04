@@ -144,6 +144,7 @@ export class AuroraField {
   static palette = PAL;
 
   init(r) {
+    this.g = new K.MoodGates();   // breakdown dims and calms, a build gathers, a drop opens (Conductor off: unchanged)
     // ---- ground, lake, sky
     this.ground = new K.Terrain(r, { size: 220, cells: 50, height, uvScale: 0.22, shadeRange: [0.62, 1], slopeShade: 0.5 });
     this.snowTex = r.texture(snowTex());
@@ -211,6 +212,7 @@ export class AuroraField {
   }
 
   update(a, k, dt) {
+    this.g.update(a, k, dt);   // section moods (K.MoodGates): light / weather / world gates on k
     this.a = a; this.k = k; this.time += dt;
     const d = K.drive(a, k), t = this.time;
     this.cam.update(a, k, dt);
@@ -233,7 +235,7 @@ export class AuroraField {
     this._ribbons(d, k, t);
 
     this.snow.update(dt, e, { amount: K.swell(k, 0.5, 0.75), speed: 0.75 + lerp(d.energy, d.level, d.beatMotion) * 0.5, wind: [0.5 + this.bassM * 1.2, 0.15] });
-    this.sparkle.update(dt, e, { amount: 0.25 + K.stage(k, 0, 0.5) * 0.75, speed: 0.75 + lerp(d.energy, d.level, d.beatMotion) * 0.5, wind: [0.5 + this.bassM * 1.2, 0.15] });
+    this.sparkle.update(dt, e, { amount: 0.25 + K.stage(this.g.weather, 0, 0.5) * 0.75, speed: 0.75 + lerp(d.energy, d.level, d.beatMotion) * 0.5, wind: [0.5 + this.bassM * 1.2, 0.15] });
     this._scatter(d, k, t);
     this._stars(d, k, t);
   }
@@ -244,7 +246,7 @@ export class AuroraField {
     this.aur = 0;
     for (const rb of this.ribbons) {
       const R0 = rb.def, ph = R0.ph;
-      const on = R0.on ? K.stage(k, R0.on[0], R0.on[1]) : 1;
+      const on = R0.on ? K.stage(this.g.world, R0.on[0], R0.on[1]) : 1;
       const lvl = R0.on ? lerp(0.6, 1, k) : lerp(R0.idle, 1, k);
       const breathe = 0.78 + 0.22 * Math.sin(t * 0.11 + ph * 2.1);
       rb.b = on * lvl * breathe * (1 + this.pulse.v * 0.35);
@@ -359,7 +361,7 @@ export class AuroraField {
     // aurora curtains (sky layer: no depth write, no fog, fade far away)
     for (const rb of this.ribbons) {
       if (rb.b < 0.01) continue;
-      const blend = K.stage(k, 0.25, 0.95) * (0.75 + 0.25 * Math.sin(this.time * 0.07 + rb.def.ph));
+      const blend = K.stage(this.g.world, 0.25, 0.95) * (0.75 + 0.25 * Math.sin(this.time * 0.07 + rb.def.ph));
       scaleColor(rb.tint, col.one, rb.b * dim * 0.88);
       r.draw(rb.mesh, mat4.identity(this.m), { texture: this.curtainTex, texture2: this.curtainTex2, blend, unlit: true, additive: true, fog: false, fade: [175, 280], tint: rb.tint });
     }
@@ -374,7 +376,7 @@ export class AuroraField {
     this.ground.draw(r, { texture: this.snowTex, tint: col.tint });
     scaleColor(col.ice, col.glow, aur * 0.12 * dim);
     r.draw(this.lake, mat4.trs(this.m, LX, LAKE_Y, LZ), {
-      texture: this.iceTex, texture2: this.iceLitTex, blend: K.stage(k, 0.15, 0.85) * 0.6, tint: col.tint, emissive: col.ice,
+      texture: this.iceTex, texture2: this.iceLitTex, blend: K.stage(this.g.world, 0.15, 0.85) * 0.6, tint: col.tint, emissive: col.ice,
     });
     const sway = 0.012 + this.bassM * 0.03;
     r.drawInstanced(this.quad, this.trees, { texture: this.pineTex, billboard: 1, sway, tint: col.tint });

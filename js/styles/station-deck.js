@@ -290,6 +290,7 @@ export class StationDeck {
   static palette = fromKeys('station-deck', 'Station Deck', ['#5d6672', '#2fb7ae', '#ff4a26', '#0a1434']);
 
   init(r) {
+    this.g = new K.MoodGates();   // breakdown dims and calms, a build gathers, a drop opens (Conductor off: unchanged)
     this.tex = {
       atlas: r.texture(atlasTex()), door: r.texture(doorTex()), strip: r.texture(stripTex()),
       lamp: r.texture(solid(R(3, 3))), pool: r.texture(K.sprites.glow({ ramp: 3 })),
@@ -331,6 +332,7 @@ export class StationDeck {
   }
 
   update(a, k, dt) {
+    this.g.update(a, k, dt);   // section moods (K.MoodGates): light / weather / world gates on k
     this.k = k; this.time += dt; this.dt = dt;
     const d = this.d = K.drive(a, k);
     this.cam.update(a, k, dt);
@@ -352,13 +354,13 @@ export class StationDeck {
 
   /** Section power 0..1 for ring segment j (with a flicker while it comes on). */
   _power(j, k) {
-    const from = 0.04 + hash(j, 7) * 0.6, p = K.stage(k, from, from + 0.14);
+    const from = 0.04 + hash(j, 7) * 0.6, p = K.stage(this.g.light, from, from + 0.14);
     return p * (1 - p * (1 - p) * 2.4 * (0.5 + 0.5 * Math.sin(this.time * 37 + j * 11)));
   }
 
   render(r) {
     const { col, k, m, mesh, tex, inst } = this, P = this.pal, d = this.d, t = this.time, eye = this.cam.eye, s = this.cam.s;
-    const al = this.alarm.v, power = K.stage(k, 0.05, 0.8), boot = K.stage(k, 0.12, 0.55);
+    const al = this.alarm.v, power = K.stage(this.g.world, 0.05, 0.8), boot = K.stage(this.g.world, 0.12, 0.55);
     const glitch = clamp(d.high * 1.4 + al * 0.25);
 
     // ---- atmosphere + space outside the windows
@@ -408,7 +410,7 @@ export class StationDeck {
       const c = ringPt(0, 0, j * SEG);
       inst.bulk.set(nb++, c[0], 0, c[2], 1, th, lerp(0.55, 1.1, pw), 0, 1);
       const prox = dist >= 0 ? K.fadeOut(dist, 3.5, 9) : K.fadeOut(-dist, 2.5, 6);
-      const cyc = K.stage(k, 0.3, 0.8) * pw * clamp(0.55 + 0.7 * Math.sin(t * 0.8 - j * 0.9));
+      const cyc = K.stage(this.g.world, 0.3, 0.8) * pw * clamp(0.55 + 0.7 * Math.sin(t * 0.8 - j * 0.9));
       const wv = this.wave.at(clamp(Math.max(0, dist) / 55));
       const open = Math.max(prox, clamp(cyc + wv * (0.6 - 1.4 * cyc)));
       for (const side of [-1, 1]) {
@@ -450,9 +452,9 @@ export class StationDeck {
     r.drawInstanced(mesh.holo, inst.holo1, { texture: tex.holo[1], unlit: true, additive: true, tint: col.holo });
     r.drawInstanced(mesh.quad, inst.beacon, { texture: tex.beacon, billboard: 2, unlit: true, additive: true, tint: col.one });
 
-    const low = 1 - K.stage(k, 0.15, 0.45), nl = this.deckSign.n;
+    const low = 1 - K.stage(this.g.world, 0.15, 0.45), nl = this.deckSign.n;
     this.lowSign.setAll(() => low * (0.45 + 0.4 * (0.5 + 0.5 * Math.sin(t * 2.2))));
-    this.deckSign.setAll((i) => K.stage(k, 0.3 + (i / nl) * 0.3, 0.38 + (i / nl) * 0.3) * (0.85 + 0.15 * Math.sin(t * 19 + i * 3) * (1 + glitch * 2)) + d.pulse * 0.3);
+    this.deckSign.setAll((i) => K.stage(this.g.light, 0.3 + (i / nl) * 0.3, 0.38 + (i / nl) * 0.3) * (0.85 + 0.15 * Math.sin(t * 19 + i * 3) * (1 + glitch * 2)) + d.pulse * 0.3);
     for (const [x, y, z, th] of this.signs) {
       mat4.trs(m, x, y, z, 0, th, 0);
       if (low > 0.01) this.lowSign.draw(r, m, { additive: true, tint: col.one });

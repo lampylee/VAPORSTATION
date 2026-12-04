@@ -127,7 +127,7 @@ export class StillPool {
     this.cam = new K.CameraRig({ fov: 56, near: 0.05, far: 140, fovPunch: 0, nudge: 0.02, rollKick: 0, idleSpeed: 0, activeSpeed: 0, bassBoost: 0 });
     this.breath = new K.Breath({ beats: 8, period: 12 });
     this.time = 0; this.k = 0; this.sk = 0; this.sub = 0; this.subTarget = 0; this.under = 0; this.murk = 0; this.eyeY = 1;
-    this.a = null; this.barClock = new K.BarClock({ minGap: 1 }); this.midS = 0; this.swayMid = 0; this.bassAvg = 0; this.cool = 0; this.nextDrip = 1.5;
+    this.a = null; this.gate = new K.BeatGate(); this.midS = 0; this.swayMid = 0; this.bassAvg = 0; this.cool = 0; this.nextDrip = 1.5;
     this.m = mat4.create();
     this.col = { fog: [0, 0, 0], murk: [0, 0, 0], tmp: [0, 0, 0], zen: [0, 0, 0], tint: [0, 0, 0], light: [0, 0, 0], amb: [0, 0, 0], glow: [0, 0, 0], water: [0, 0, 0] };
 
@@ -198,8 +198,8 @@ export class StillPool {
     this.cool -= dt;
     // (below Punchy a ring is a once-a-bar event: a ring growing on every kick is a beat movement)
     const onset = d.bass > 0.05 && a.bass - this.bassAvg > 0.07;
-    const bar = this.barClock.update(a, dt) && k > 0.05;
-    const hit = d.beatMotion >= 0.5 ? d.beat || onset : bar;
+    const gate = this.gate.update(a, k, dt);
+    const hit = gate.fire || (d.beatMotion >= 0.5 && onset);
     if (hit && this.cool <= 0) {
       this._ring((2.2 + k * 2.8 + lerp(d.energy, d.bass, d.beatMotion) * 1.5) * lerp(0.7, 1, clamp(d.accent)) * m.ringGate);
       this.cool = 0.75 * Math.max(1, d.decay);

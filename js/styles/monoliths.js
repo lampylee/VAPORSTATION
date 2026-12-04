@@ -9,6 +9,7 @@ import { mat4, damp, lerp, hash } from '../gfx/math.js';
 import { scaleColor, addColor } from '../gfx/color.js';
 import { box, plane, octahedron, tetrahedron, disc } from '../gfx/geometry.js';
 import * as T from '../gfx/textures.js';
+import { MoodGates } from '../kit/moods.js';
 import { R } from '../palette/palette.js';
 import { STYLE_PALETTES } from '../palette/library.js';
 
@@ -19,6 +20,7 @@ export class Monoliths {
   static palette = STYLE_PALETTES.monoliths;
 
   init(r) {
+    this.g = new MoodGates();     // breakdown dims and calms, a build gathers, a drop opens (Conductor off: unchanged)
     this.tex = {
       ground: r.texture(T.grid({ bg: R(3, 0), line: R(1, 2), glow: R(1, 0), cells: 2, thick: 1 })),
       stone: r.texture(T.glyphStone({ ramp: 0, glyph: R(2, 3) })),
@@ -44,6 +46,7 @@ export class Monoliths {
   }
 
   update(a, k, dt) {
+    this.g.update(a, k, dt);   // section moods (K.MoodGates): light / weather / world gates on k
     this.a = a; this.k = k;
     this.time += dt;
     // bass drives motion directly only at Punchy; at Gentle it is eased
@@ -80,10 +83,10 @@ export class Monoliths {
     col.sun[0] = col.sun[1] = col.sun[2] = sb;
     r.draw(this.sun, mat4.trs(m, eye[0], 16, eye[2] - 140, 0, 0, 0, sunS), { texture: this.tex.sun, unlit: true, fog: false, depthWrite: false, tint: col.sun });
 
-    r.setFog(col.fog, 4, lerp(30, 58, k));
+    r.setFog(col.fog, 4, lerp(30, 58, this.g.world));
     // ground follows the camera, snapped to one texture repeat so it never slides
     const gx = Math.round(eye[0] / 4) * 4, gz = Math.round(eye[2] / 4) * 4;
-    const gb = 0.6 + 0.4 * k + this.flash * 0.3;
+    const gb = 0.6 + 0.4 * this.g.light + this.flash * 0.3;
     col.ground[0] = col.ground[1] = col.ground[2] = gb;
     r.draw(this.ground, mat4.trs(m, gx, 0, gz), { texture: this.tex.ground, tint: col.ground, unlit: true });
 

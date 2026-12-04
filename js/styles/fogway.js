@@ -8,6 +8,7 @@ import { mat4, damp, lerp } from '../gfx/math.js';
 import { scaleColor, addColor } from '../gfx/color.js';
 import { tunnelSegment, octahedron } from '../gfx/geometry.js';
 import * as T from '../gfx/textures.js';
+import { MoodGates } from '../kit/moods.js';
 import { R } from '../palette/palette.js';
 import { STYLE_PALETTES } from '../palette/library.js';
 
@@ -25,6 +26,7 @@ export class Fogway {
   static palette = STYLE_PALETTES.fogway;
 
   init(r) {
+    this.g = new MoodGates();     // breakdown dims and calms, a build gathers, a drop opens (Conductor off: unchanged)
     this.tex = r.texture(T.bricks({ ramp: 0, mortar: R(3, 0) }));
     this.sparkTex = r.texture(T.solid(R(1, 3)));
     this.seg = r.createMesh(tunnelSegment(SIDES, RADIUS, SEG_LEN * 1.04, 4, 1));
@@ -44,6 +46,7 @@ export class Fogway {
   }
 
   update(a, k, dt) {
+    this.g.update(a, k, dt);   // section moods (K.MoodGates): light / weather / world gates on k
     this.a = a; this.k = k;
     this.time += dt;
     // bass shapes motion directly only at Punchy; at Gentle it is eased (no per-beat jumps)
@@ -74,14 +77,14 @@ export class Fogway {
 
     path(this.s, v.eye); path(this.s + 6, v.tgt);
     r.setCamera(v.eye, v.tgt, { fov: 68 + lerp(this.bassS, a.bass * k, a.beatMotion ?? 1) * 10 * (0.3 + 0.7 * (a.motion ?? 1)), near: 0.1, far: 150, roll: this.roll + Math.sin(this.time * 0.2) * 0.1 });
-    r.setFog(col.fog, 2, lerp(26, 52, k));
+    r.setFog(col.fog, 2, lerp(26, 52, this.g.world));
     const fx = v.tgt[0] - v.eye[0], fy = v.tgt[1] - v.eye[1] - 2, fz = v.tgt[2] - v.eye[2];
     r.setLight([fx + Math.sin(this.time * 0.3) * 4, fy, fz], scaleColor(col.light, P.role('light'), lerp(0.55, 0.95, k)), scaleColor(col.amb, P.role('ambient'), 0.45));
 
     const dim = lerp(0.5, 1, k);
     col.tint[0] = col.tint[1] = col.tint[2] = dim;
     scaleColor(col.emi, P.role('flash'), this.flash * 0.3);
-    scaleColor(col.ring, P.role('glow'), 0.15 + k * (0.15 + a.high * 1.0) + this.flash * 0.5);
+    scaleColor(col.ring, P.role('glow'), 0.15 + this.g.light * (0.15 + a.high * 1.0) + this.flash * 0.5);
 
     const base = Math.floor(this.s / SEG_LEN) * SEG_LEN - SEG_LEN;
     for (let i = 0; i < SEG_COUNT; i++) {

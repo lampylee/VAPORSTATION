@@ -70,6 +70,7 @@ export class CloudSea {
   static palette = fromKeys('cloud-sea', 'Cloud Sea', ['#a49caa', '#ece6f2', '#ffa070', '#3c5890']);
 
   init(r) {
+    this.g = new K.MoodGates();   // breakdown dims and calms, a build gathers, a drop opens (Conductor off: unchanged)
     this.ground = new K.Terrain(r, { size: 360, cells: 48, height, uvScale: 0.12, shadeRange: [0.45, 1.05], slopeShade: 0.45 });
     this.rockTex = r.texture(K.tex.cliffRock({ seed: 9 }));
     this.sky = new K.Sky(r, { stars: 170, moon: true, moonDir: [0.55, -0.05, -1], moonSize: 13, moonTexture: sunTexture() });   // the "moon" is our sun
@@ -102,6 +103,7 @@ export class CloudSea {
   }
 
   update(a, k, dt) {
+    this.g.update(a, k, dt);   // section moods (K.MoodGates): light / weather / world gates on k
     this.k = k; this.time += dt;
     const d = K.drive(a, k), b = this.breath.update(a, dt);
     this.cam.update(a, k, dt);
@@ -111,7 +113,7 @@ export class CloudSea {
     this.ground.follow(eye[0], eye[2]);
 
     // the sun rises with the swell (eased, so a jump in k still glides)
-    this.sunUp += (K.stage(k, 0, 0.9) - this.sunUp) * Math.min(1, dt * 0.6);
+    this.sunUp += (K.stage(this.g.world, 0, 0.9) - this.sunUp) * Math.min(1, dt * 0.6);
     const sd = this.sunDir; sd[0] = 0.55; sd[1] = lerp(-0.05, 0.15, this.sunUp); sd[2] = -1;
     const l = Math.hypot(sd[0], sd[1], sd[2]); sd[0] /= l; sd[1] /= l; sd[2] /= l;
     this.sky.moonDir = sd;
@@ -128,7 +130,7 @@ export class CloudSea {
     this.hAcc += dt;
     while (this.hAcc >= 1 / 60) {
       this.hAcc -= 1 / 60;
-      this.wave += (this.beatEnv.v * K.stage(k, 0.02, 0.3) - this.wave) * 0.18;   // soft attack
+      this.wave += (this.beatEnv.v * K.stage(this.g.world, 0.02, 0.3) - this.wave) * 0.18;   // soft attack
       this.hist.push(this.wave);
     }
 
@@ -139,16 +141,16 @@ export class CloudSea {
       out[0] = eye[0] + Math.sin(tt * 0.045 + g * 2.1) * 55 + (g - 1) * 20;
       out[1] = CAM_Y + 7 + g * 3.5 + Math.sin(tt * 0.13) * 2;
       out[2] = eye[2] - 80 - g * 22 + Math.sin(tt * 0.03) * 12 - (t - now) * camV;   // fly along with the camera
-    }, { amount: lerp(0.2, 1, K.stage(k, 0.1, 0.85)), speed: 1, flap: 0 });
+    }, { amount: lerp(0.2, 1, K.stage(this.g.weather, 0.1, 0.85)), speed: 1, flap: 0 });
 
     // sky lanterns rise from below the clouds, carried along with the camera so none drifts past the lens
     const ls = 0.6;
-    this.lanterns.update(dt, [eye[0], 6, eye[2] - 100], { amount: K.stage(k, 0.45, 1) * 0.95, speed: ls, wind: [0, -camV / ls] });
+    this.lanterns.update(dt, [eye[0], 6, eye[2] - 100], { amount: K.stage(this.g.light, 0.45, 1) * 0.95, speed: ls, wind: [0, -camV / ls] });
   }
 
   render(r) {
     const { col, k } = this, P = this.pal, b = this.breath.v, eye = this.cam.eye;
-    const dim = lerp(0.55, 1, k), warm = K.stage(k, 0.15, 1);
+    const dim = lerp(0.55, 1, k), warm = K.stage(this.g.light, 0.15, 1);
     mixColor(col.tmp, P.role('fog'), P.color(R(2, 1)), 0.32 * warm);
     scaleColor(col.fog, col.tmp, dim);
     mixColor(col.zen, P.color(R(3, 0)), P.color(R(3, 1)), 0.45 * k);
@@ -163,7 +165,7 @@ export class CloudSea {
     // sky, stars fading out as the sun rises, the sun itself
     this.sky.draw(r, eye, {
       horizon: col.fog, zenith: col.zen, brightness: dim,
-      starLevel: lerp(0.55, 0, K.stage(k, 0.05, 0.6)) * (0.85 + 0.15 * b), moonScale: lerp(1, 1.2, this.sunUp),
+      starLevel: lerp(0.55, 0, K.stage(this.g.world, 0.05, 0.6)) * (0.85 + 0.15 * b), moonScale: lerp(1, 1.2, this.sunUp),
     });
 
     // peaks, birds
@@ -194,7 +196,7 @@ export class CloudSea {
   /** Per-vertex brightness of the top layer: the sun side glows at dawn, beat waves roll towards the viewer. */
   _waveColours(L, k) {
     const sd = this.sunDir, sl = Math.hypot(sd[0], sd[2]) || 1, ux = sd[0] / sl, uz = sd[2] / sl;
-    const P = L.local, C = L.geo.colors, n = L.geo.count, H = this.hist, glow = 0.28 * K.stage(k, 0.2, 1);
+    const P = L.local, C = L.geo.colors, n = L.geo.count, H = this.hist, glow = 0.28 * K.stage(this.g.light, 0.2, 1);
     for (let v = 0; v < n; v++) {
       const s = P[v * 3] * ux + P[v * 3 + 2] * uz;
       const w = H.at(clamp((W_FAR - s) / (W_FAR - W_NEAR)));

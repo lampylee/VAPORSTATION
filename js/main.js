@@ -291,7 +291,13 @@ async function refreshDevices() {
   try { ui.setDevices(await engine.listInputs(), s.deviceId); } catch (e) { console.warn(e); }
 }
 
-async function startLive() {
+let liveOpening = null;   // the open in flight, shared by automatic reconnects (watchdog, devicechange)
+function reconnectLive() { return liveOpening || startLive(); }
+function startLive() {
+  const p = liveOpening = openLive().finally(() => { if (liveOpening === p) liveOpening = null; });
+  return p;
+}
+async function openLive() {
   ui.setStatus('Opening input…');
   try {
     const { deviceId, label } = await engine.startLive(s.deviceId);
@@ -304,6 +310,7 @@ async function startLive() {
     ui.setStatus(`Live: ${label || 'default input'}`);
     updateResumeOverlay();
   } catch (e) {
+    if (e.name === 'Superseded') return;   // a newer request took over (and owns the status line)
     console.error(e);
     ui.setStatus(`Could not open input: ${e.name === 'NotAllowedError' ? 'permission denied (allow the microphone for this page)' : e.message}`, true);
   }
@@ -326,7 +333,7 @@ async function playFile(src, name) {
 navigator.mediaDevices?.addEventListener?.('devicechange', async () => {
   await refreshDevices();
   // interface unplugged and replugged mid-gig: reconnect automatically
-  if (liveWanted && engine.mode !== 'live') setTimeout(startLive, 500);
+  if (liveWanted && engine.mode !== 'live') setTimeout(() => { if (liveWanted && engine.mode !== 'live') reconnectLive(); }, 500);
 });
 
 // AudioContext needs a user gesture before it will run.
@@ -497,7 +504,7 @@ const governor = new Governor(renderer, styles, styleKey);
 const watchdog = new Watchdog({
   canvas: renderer.canvas, renderer, styles, engine, governor,
   wantLive: () => liveWanted,
-  reopenLive: () => startLive(),
+  reopenLive: () => reconnectLive(),
   onCover: (on, fog) => output.cover(on, fog),
 });
 try {
