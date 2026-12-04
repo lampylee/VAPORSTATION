@@ -236,7 +236,7 @@ export class Newsprint {
     this.cam = new K.OrbitRig({ center: CENTER.slice(), radius: ORBIT, height: 3, bob: 0.7, pushIn: 0, idleSpeed: 0.025, activeSpeed: 0.09, bassBoost: 0, fov: 62, fovPunch: 1.5, nudge: 0.1, rollKick: 0.015, shapeAmount: 0.5 });   // half: close framing would pull the orbit into the inner stacks
     this.cam.angle = 0.6;
     this.towerPush = new K.Spring(1.6);   // beat gusts lean every tower, then they settle
-    this.bar = new K.BarClock({ minGap: 1 });   // Gentle: one soft gust per bar
+    this.gate = new K.BeatGate();   // Gentle: one soft gust per bar
     this.lean = 0;   // eased groove lean (Gentle payback for the beat shove)
     this.eS = 0; this.swayAmt = 0; this.windA = 0.4; this.windTo = 0.4;
     this.m = mat4.create();
@@ -280,13 +280,13 @@ export class Newsprint {
 
     // gust on the beat: velocity impulse through the storm + a shove on the towers
     let gust = 0;
-    const bm = d.beatMotion, barFire = this.bar.update(a, dt);
-    if (d.beat && bm > 0.01) {
+    const bm = d.beatMotion, gate = this.gate.update(a, k, dt);
+    if (gate.beat > 0.01) {
       gust = d.accent * (0.8 + 4.2 * storm) * k * bm;
       this.towerPush.kick(d.accent * 0.5 * storm * bm);
       this.windTo += (K.rand2(a.beatCount || 0, 1, 3) - 0.5) * 0.6 * storm * bm;   // gusts veer the wind a little
     }
-    if (barFire && bm < 1 && k > 0.05) {      // Gentle: a softer gust once per bar
+    if (gate.bar > 0) {      // Gentle: a softer gust once per bar
       gust += d.accent * (0.8 + 4.2 * storm) * k * 0.3 * (1 - bm);
       this.windTo += (K.rand2(a.beatCount || 0, 2, 3) - 0.5) * 0.4 * storm * (1 - bm);
     }

@@ -276,6 +276,7 @@ export class AshfallTown {
   static palette = fromKeys('ashfall-town', 'Ashfall Town', ['#7d7b77', '#8a5634', '#c42a1c', '#8e908c']);
 
   init(r) {
+    this.g = new K.MoodGates();   // breakdown dims and calms, a build gathers, a drop opens (Conductor off: unchanged)
     this.r = r;
     this.atlas = buildAtlas();
     this.atlasTex = r.texture(this.atlas);
@@ -313,6 +314,7 @@ export class AshfallTown {
   }
 
   update(a, k, dt) {
+    this.g.update(a, k, dt);   // section moods (K.MoodGates): light / weather / world gates on k
     this.a = a; this.k = k; this.time += dt; this.dt = dt;
     const d = K.drive(a, k);
     this.cam.update(a, k, dt);
@@ -329,7 +331,7 @@ export class AshfallTown {
     this.ash.update(dt, eye, { amount: K.swell(k, 0.3, 1), speed: 1 + k * 0.4 + lerp(this.bassS, d.bass, bm) * 2.5, wind: [0.15 + lerp(this.levelS, d.level, bm) * 0.8, -0.1] });
 
     // the town rusts over: dither-dissolve the rusted atlas in
-    this.rust = damp(this.rust, K.stage(k, 0.12, 0.95), 0.8, dt);
+    this.rust = damp(this.rust, K.stage(this.g.world, 0.12, 0.95), 0.8, dt);
     const q = Math.round(this.rust * 160);
     if (q !== this.rustQ) { this.rustQ = q; this._composeRust((q / 160) * 0.92); }
 
@@ -370,7 +372,7 @@ export class AshfallTown {
 
   render(r) {
     const { col, k } = this, P = this.pal, d = K.drive(this.a, k), t = this.time;
-    const red = K.stage(k, 0.3, 1), siren = this.siren.v;
+    const red = K.stage(this.g.light, 0.3, 1), siren = this.siren.v;
     const dim = lerp(0.78, 1, k);
 
     // grey dusk fog, turning sickly red with the swell, siren-red on beats

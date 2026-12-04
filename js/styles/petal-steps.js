@@ -43,6 +43,7 @@ export class PetalSteps {
   static palette = fromKeys('petal-steps', 'Petal Steps', ['#7d7a72', '#5e8048', '#ff9fc2', '#4a4068']);
 
   init(r) {
+    this.g = new K.MoodGates();   // breakdown dims and calms, a build gathers, a drop opens (Conductor off: unchanged)
     this.ground = new K.Terrain(r, { size: 170, cells: 48, height, uvScale: 0.3 });
     this.groundTex = r.texture(K.tex.jungleFloor({ seed: 11 }));
     this.sky = new K.Sky(r, { stars: 140, moon: true, moonDir: [0.3, 0.25, 1], moonSize: 6, clouds: 4, moonTexture: K.sprites.moon({ ramp: 3 }) });
@@ -88,6 +89,7 @@ export class PetalSteps {
   }
 
   update(a, k, dt) {
+    this.g.update(a, k, dt);   // section moods (K.MoodGates): light / weather / world gates on k
     this.a = a; this.k = k; this.time += dt;
     const d = this.d = K.drive(a, k), t = this.time;
     const b = this.breath.update(a, dt);
@@ -117,7 +119,7 @@ export class PetalSteps {
       const z = pi * POST_GAP + 2, dist = z - cs;
       const on = 0.12 + clamp(dist / 90) * 0.62;
       const base = pi % 4 === 0 ? 0.55 : 0.05;
-      const pl = this.pulses.at(pi) * 0.8, lv0 = Math.max(base, K.stage(k, on, on + 0.18)) * (0.78 + 0.22 * b);
+      const pl = this.pulses.at(pi) * 0.8, lv0 = Math.max(base, K.stage(this.g.light, on, on + 0.18)) * (0.78 + 0.22 * b);
       const level = (lv0 + pl) * K.fadeOut(dist, 70, 96), lvSize = (lv0 + pl * d.beatMotion + (1 - d.beatMotion) * d.groove * 0.12) * K.fadeOut(dist, 70, 96);   // the pulse brightens; it only swells the halo at Punchy
       const gl = lerp(0.3, 1, K.fadeIn(dist, 3, 20));   // near glows stay soft: they sit right beside the lens
       const yaw = Math.atan(pathDX(z)), cy = Math.cos(yaw), sy = Math.sin(yaw);
@@ -161,7 +163,7 @@ export class PetalSteps {
 
     // petals thicken with the swell and drift on a slow breeze, pollen only when the song is up
     const ahead = [eye[0], eye[1] + 1, eye[2] + 6];
-    this.petals.update(dt, ahead, { amount: lerp(0.12, 0.85, K.stage(k, 0.15, 0.8)), speed: 0.55 + lerp(d.energy, d.mid, d.beatMotion) * 0.4, wind: [0.35, 0.1] });
+    this.petals.update(dt, ahead, { amount: lerp(0.12, 0.85, K.stage(this.g.weather, 0.15, 0.8)), speed: 0.55 + lerp(d.energy, d.mid, d.beatMotion) * 0.4, wind: [0.35, 0.1] });
     this.pollen.update(dt, ahead, { amount: K.swell(k, 0.1, 0.7), speed: 0.5 + lerp(d.energy, d.high, d.beatMotion) * 0.5 });
   }
 
@@ -188,7 +190,7 @@ export class PetalSteps {
     r.drawInstanced(this.quad, this.glows, { texture: this.glowTex, billboard: 2, unlit: true, additive: true, fog: false, fade: [40, 90], tint: col.glow });
 
     // light through the canopy (additive, swell only), then mist, petals, pollen
-    const shaft = K.stage(k, 0.35, 0.9) * (0.45 + 0.4 * this.breath.v);
+    const shaft = K.stage(this.g.world, 0.35, 0.9) * (0.45 + 0.4 * this.breath.v);
     col.shaft[0] = col.shaft[1] = col.shaft[2] = shaft;
     if (shaft > 0.01) r.drawInstanced(this.quad, this.shafts, { texture: this.shaftTex, billboard: 1, unlit: true, additive: true, fog: false, fade: [30, 85], tint: col.shaft });
     r.drawInstanced(this.quad, this.mists, { texture: this.mistTex, billboard: 1, unlit: true, tint: col.tint, opacity: 0.26 + this.breath.v * 0.1, fade: [35, 90] });

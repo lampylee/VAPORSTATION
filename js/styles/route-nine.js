@@ -267,6 +267,7 @@ export class RouteNine {
   static palette = fromKeys('route-nine', 'Route 9', ['#b08a5c', '#545e78', '#ff4fa0', '#2c2860']);
 
   init(r) {
+    this.g = new K.MoodGates();   // breakdown dims and calms, a build gathers, a drop opens (Conductor off: unchanged)
     // ---- world shape: periodic dunes, flat along the road and building lots
     const RZ = (PERIOD * 0.022) / (Math.PI * 2);
     this.height = (x, z) => {
@@ -358,6 +359,7 @@ export class RouteNine {
   }
 
   update(a, k, dt) {
+    this.g.update(a, k, dt);   // section moods (K.MoodGates): light / weather / world gates on k
     this.a = a; this.k = k; this.time += dt;
     const d = K.drive(a, k);
     // suspension: bass onsets push the car down, a little road hum always
@@ -378,7 +380,7 @@ export class RouteNine {
     if (this.cam.s >= PERIOD) this.cam.s -= PERIOD; // world repeats: seamless wrap
     const eye = this.cam.eye;
     this.ground.follow(eye[0], eye[2] - 40);
-    this.dust.update(dt, [eye[0], EYE_Y, eye[2] - 6], { amount: K.stage(k, 0.25, 0.75), speed: 1 + lerp(this.lvlS, d.level, bm), wind: [1.2 + bassM * 2, 0.4] });
+    this.dust.update(dt, [eye[0], EYE_Y, eye[2] - 6], { amount: K.stage(this.g.weather, 0.25, 0.75), speed: 1 + lerp(this.lvlS, d.level, bm), wind: [1.2 + bassM * 2, 0.4] });
     this.bassM = bassM;
     this._scatter();
   }
@@ -461,7 +463,7 @@ export class RouteNine {
     this._slots(DELIN_S, 4, (z, key) => {
       for (const side of [-1, 1]) {
         const th = K.rand2(key, side, 31) * 0.55; // each reflector wakes at its own intensity
-        const on = K.stage(k, th, th + 0.18);
+        const on = K.stage(this.g.light, th, th + 0.18);
         this.delin.set(nd, side * DELIN_X, 0, z, 1, 0, 0.8, 0, 1);
         this.reflect.set(nd, side * DELIN_X, 0.62, z, 0.32 + lerp(d.groove, d.pulse, d.beatMotion) * 0.12, 0, 0.25 + on * 0.85, 0, 1);
         nd++;
@@ -507,14 +509,14 @@ export class RouteNine {
     mat4.trs(m, LOT_X, 0, z);
     r.draw(B.body, m, { texture: this.stuccoTex, tint: col.tint });
     // windows: one group always faintly lit, the others switch on as the band swells
-    const wl = [lerp(0.45, 1, k), lerp(0.12, 1, K.stage(k, 0.2, 0.45)), lerp(0.12, 1, K.stage(k, 0.5, 0.8))];
+    const wl = [lerp(0.45, 1, k), lerp(0.12, 1, K.stage(this.g.light, 0.2, 0.45)), lerp(0.12, 1, K.stage(this.g.light, 0.5, 0.8))];
     B.win.forEach((w, i) => {
       const v = wl[i] * (0.94 + 0.06 * Math.sin(t * 3 + i * 2 + key));
       col.t[0] = col.t[1] = col.t[2] = v;
       r.draw(w, m, { texture: this.windowTex, unlit: true, tint: col.t });
     });
     // neon trim tubes
-    const trimOn = K.stage(k, 0.55, 0.85);
+    const trimOn = K.stage(this.g.light, 0.55, 0.85);
     const trim = lerp(0.18, 1.1, trimOn) * (1 - d.high * 0.3 * (K.rand2(Math.floor(t * 24), key, 3) > 0.6 ? 1 : 0)) + this.signPulse.v * 0.4 * trimOn;
     col.t[0] = col.t[1] = col.t[2] = trim;
     r.draw(B.trim, m, { texture: this.neonTex, unlit: true, tint: col.t });
@@ -526,7 +528,7 @@ export class RouteNine {
       const n = l.text.length, x0 = sx - (n * l.w) / 2 + l.w / 2;
       for (let i = 0; i < n; i++) {
         if (l.text[i] === ' ') continue;
-        const f = idx / S.total, on = K.stage(k, 0.08 + f * 0.45, 0.16 + f * 0.45);
+        const f = idx / S.total, on = K.stage(this.g.light, 0.08 + f * 0.45, 0.16 + f * 0.45);
         const tick = Math.floor(t * 14 + idx * 3.7);
         const buzz = K.rand2(tick, idx, key) < 0.06 ? 0.45 : 1;                         // faint idle buzz
         const flick = K.rand2(Math.floor(t * 30), idx, key + 9) < d.high * 0.55 ? 0.3 : 1; // highs
@@ -540,7 +542,7 @@ export class RouteNine {
     this.neonGlow.set(gi, sx, S.y + S.bh / 2 - hs / 2, sz + 0.3, hs, 0, 0.05 + signOn * 0.32 + this.signPulse.v * 0.15 * signOn, 0, 0.55);
 
     // forecourt lamps
-    const lampOn = K.stage(k, 0.3, 0.6);
+    const lampOn = K.stage(this.g.light, 0.3, 0.6);
     for (let j = 0; j < 2; j++) {
       const lz = z + (j ? -8 : 8), lx = LOT_X - 6;
       this.lamps.set(li + j, lx, 0, lz, 1, Math.PI, 0.9, 0, 1);

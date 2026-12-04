@@ -156,6 +156,7 @@ export class NeonCircuit {
   static palette = fromKeys('neon-circuit', 'Neon Circuit', ['#4a5266', '#18e4ff', '#ff2aa0', '#14246a']);
 
   init(r) {
+    this.g = new K.MoodGates();   // breakdown dims and calms, a build gathers, a drop opens (Conductor off: unchanged)
     this._buildPath();
     this._buildTrack(r);
     this._buildCity(r);
@@ -225,14 +226,16 @@ export class NeonCircuit {
     this.N = N; this.ds = ds; this.L = L;
   }
 
-  /** Interpolated point on the track at arc length s, lifted h along the track up. */
+  /** Point on the track at arc length s, lifted h along the track up. Catmull-Rom through the
+   *  frames (not linear), so the camera has no velocity kink at each 4-unit sample. */
   _camPoint(s, out, h) {
     const { N, ds, L } = this, w = ((s % L) + L) % L, f = w / ds, i = Math.floor(f) % N, u = f - Math.floor(f);
-    const A = this.frames[i], B = this.frames[(i + 1) % N];
-    const lat = this.lateral;
+    const F0 = this.frames[(i - 1 + N) % N], F1 = this.frames[i], F2 = this.frames[(i + 1) % N], F3 = this.frames[(i + 2) % N];
+    const lat = this.lateral, u2 = u * u, u3 = u2 * u;
     for (let c = 0; c < 3; c++) {
-      const pa = A.p[c] + A.u[c] * h + A.r[c] * lat, pb = B.p[c] + B.u[c] * h + B.r[c] * lat;
-      out[c] = pa + (pb - pa) * u;
+      const p0 = F0.p[c] + F0.u[c] * h + F0.r[c] * lat, p1 = F1.p[c] + F1.u[c] * h + F1.r[c] * lat;
+      const p2 = F2.p[c] + F2.u[c] * h + F2.r[c] * lat, p3 = F3.p[c] + F3.u[c] * h + F3.r[c] * lat;
+      out[c] = 0.5 * (2 * p1 + (p2 - p0) * u + (2 * p0 - 5 * p1 + 4 * p2 - p3) * u2 + (3 * p1 - p0 - 3 * p2 + p3) * u3);
     }
     return out;
   }
@@ -359,7 +362,7 @@ export class NeonCircuit {
       this.bInst.set(n, x, CITY_Y, z, w, rot, 0.75 + K.rand2(gx, gz, 17) * 0.35, 0, ht / w);
       // windows: a few lit when idle, building by building more as the band swells
       const th = K.rand2(gx, gz, 18);
-      const lit = Math.max(th < 0.25 ? 0.45 : 0, K.stage(k, 0.1 + th * 0.65, 0.25 + th * 0.65)) * (0.85 + 0.15 * Math.sin(t * 0.7 + h * 40)) + d.mid * 0.25 * (th < 0.6 ? 1 : 0);
+      const lit = Math.max(th < 0.25 ? 0.45 : 0, K.stage(this.g.light, 0.1 + th * 0.65, 0.25 + th * 0.65)) * (0.85 + 0.15 * Math.sin(t * 0.7 + h * 40)) + d.mid * 0.25 * (th < 0.6 ? 1 : 0);
       this.wInst.set(n, x, CITY_Y, z, w, rot, lit * fade * 0.8, 0, ht / w);
       n++;
       if (tower && nb < this.beaconInst.max) {
@@ -379,6 +382,7 @@ export class NeonCircuit {
   }
 
   update(a, k, dt) {
+    this.g.update(a, k, dt);   // section moods (K.MoodGates): light / weather / world gates on k
     this.a = a; this.k = k; this.time += dt;
     const d = K.drive(a, k), t = this.time;
     // gentle weave across the lane at idle, tighter racing line when playing
@@ -407,7 +411,7 @@ export class NeonCircuit {
     // gantry lamps: switch on gantry by gantry, flare when the strobe passes
     const ng = this.gantries.length;
     this.gantries.forEach((g, i) => {
-      const on = K.stage(k, 0.15 + (i / ng) * 0.5, 0.3 + (i / ng) * 0.5);
+      const on = K.stage(this.g.light, 0.15 + (i / ng) * 0.5, 0.3 + (i / ng) * 0.5);
       const b = 0.18 + on * 0.6 * (0.9 + 0.1 * Math.sin(t * 11 + i)) + this._strobe(g.s) * 1.2;
       g.lamps.forEach((p, q) => this.lampInst.set(i * 3 + q, p[0], p[1] - 0.6, p[2], 1.4 + lerp(d.groove, d.pulse, d.beatMotion) * 0.6, 0, b, 0, 1));
     });
@@ -415,7 +419,7 @@ export class NeonCircuit {
 
     // speed lines stream past in the camera frame
     const e = this.cam.eye, tg = this.cam.target, f = norm(sub(tg, e)), rt = norm(cross(f, [0, 1, 0])), up = cross(rt, f);
-    const amount = K.stage(k, 0.25, 0.75) * (0.25 + Math.min(1, a.high * 1.6) * 0.45), rel = this.cam.speed * 1.3 + 12;
+    const amount = K.stage(this.g.weather, 0.25, 0.75) * (0.25 + Math.min(1, a.high * 1.6) * 0.45), rel = this.cam.speed * 1.3 + 12;
     const yaw = Math.atan2(f[0], f[2]);
     this.lines.forEach((l, i) => {
       l.z -= rel * dt;
@@ -427,7 +431,7 @@ export class NeonCircuit {
     this.lineInst.upload(LINES);
 
     const sc = this._e; this._camPoint(this.cam.s + 6, sc, 0.3);
-    this.sparks.update(dt, sc, { amount: K.stage(k, 0.2, 0.6) * Math.min(1, 0.15 + a.high * 1.8), speed: 1 + this.bassM * 1.5, wind: [-f[0] * this.cam.speed * 0.6, -f[2] * this.cam.speed * 0.6] });
+    this.sparks.update(dt, sc, { amount: K.stage(this.g.weather, 0.2, 0.6) * Math.min(1, 0.15 + a.high * 1.8), speed: 1 + this.bassM * 1.5, wind: [-f[0] * this.cam.speed * 0.6, -f[2] * this.cam.speed * 0.6] });
   }
 
   /** Strobe level at track position s from the beat pulses running ahead of the camera. */
@@ -445,7 +449,7 @@ export class NeonCircuit {
     const chase = k * 0.35, dim = lerp(0.7, 1, k);
     for (let i = 0; i < this.N; i++) {
       const j = (i / LIGHT_SEG) | 0, o = this.stripOrder[j];
-      const on = K.stage(k, o, o + 0.12);
+      const on = K.stage(this.g.light, o, o + 0.12);
       const base = (0.1 + on * 0.75 + chase * Math.max(0, Math.sin(t * 5 - j * 0.6)) ** 4 + d.high * 0.15 * on) * dim;
       const st = Math.min(1.2, this._strobe(i * this.ds));
       const rr = c1[0] * base + c2[0] * st, gg = c1[1] * base + c2[1] * st, bb = c1[2] * base + c2[2] * st;
@@ -481,7 +485,7 @@ export class NeonCircuit {
     r.draw(this.wall, undefined, { texture: tex.wall, tint: col.tint });
     r.draw(this.strip, undefined, { unlit: true });
     r.draw(this.gantry, undefined, { texture: tex.metal, tint: col.tint });
-    const sb = lerp(0.45, 1, K.stage(k, 0.1, 0.6)) * (0.92 + 0.08 * Math.sin(this.time * 17)) + d.pulse * 0.2;
+    const sb = lerp(0.45, 1, K.stage(this.g.world, 0.1, 0.6)) * (0.92 + 0.08 * Math.sin(this.time * 17)) + d.pulse * 0.2;
     r.draw(this.signs, undefined, { texture: tex.sign, unlit: true, tint: [sb, sb, sb] });
     const pf = this.padFlash.v, pb = lerp(0.35, 0.65, k) + pf * 1.1 + 0.08 * Math.sin(this.time * 4);
     r.draw(this.pads, undefined, { texture: tex.pad, unlit: true, tint: [pb, pb, pb] });

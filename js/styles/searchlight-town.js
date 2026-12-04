@@ -204,7 +204,7 @@ export class SearchlightTown {
     this.time = 0; this.k = 0; this.a = null;
     this.en = 0;            // smoothed energy
     this.midS = 0;          // eased mid (tree sway at Gentle)
-    this.bar = new K.BarClock({ minGap: 1 });   // Gentle: the beams swing on once per bar, not per beat
+    this.gate = new K.BeatGate();   // Gentle: the beams swing on once per bar, not per beat
     this.melt = 0;          // eased peak distortion 0..1
     this.amp = 0; this.bm = 1; this.meltK = 0; this.meltX = 0;
     this.col = { fog: [0, 0, 0], tint: [1, 1, 1], light: [0, 0, 0], amb: [0, 0, 0], one: [1, 1, 1] };
@@ -237,7 +237,7 @@ export class SearchlightTown {
     const d = K.drive(a, k), t = this.time;
     this.en = damp(this.en, d.energy, 0.8, dt);
     this.midS = damp(this.midS, d.mid, 0.5, dt);
-    const bm = d.beatMotion, barFire = this.bar.update(a, dt);
+    const bm = d.beatMotion, gate = this.gate.update(a, k, dt);
     // camera: orbit radius / height, eased a second time so a section change starts softly
     if (this.camR === null) { this.camR = m.camR; this.camH = m.camH; }
     this.camR = damp(this.camR, m.camR, 2, dt); this.camH = damp(this.camH, m.camH, 2, dt);
@@ -268,7 +268,7 @@ export class SearchlightTown {
         L.phT += (0.35 + 0.35 * k) * d.motion * bm;     // Punchy: the beam snaps ahead along its sweep
         L.flare.trigger(k * L.wake);                    // light flare stays at every Feel
       }
-      if (barFire && bm < 1 && L.wake > 0.05) L.phT += (0.35 + 0.35 * k) * d.motion * (1 - bm);   // Gentle: one slow swing per bar
+      if (gate.bar > 0 && L.wake > 0.05) L.phT += (0.35 + 0.35 * k) * d.motion * gate.bar;   // Gentle: one slow swing per bar
       L.ph = damp(L.ph, L.phT, lerp(0.6, 0.08, bm), dt);   // Gentle: the beam turns, never snaps
       L.flare.update(dt);
       let ax = Math.sin(L.ph + i * 1.3) * sweepR, az = Math.sin(L.ph * 0.71 + i * 2.1) * sweepR * 0.9;

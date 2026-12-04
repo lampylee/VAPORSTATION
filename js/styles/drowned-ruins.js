@@ -139,6 +139,7 @@ export class DrownedRuins {
   static palette = fromKeys('drowned-ruins', 'Drowned Ruins', ['#b49a6c', '#3d7a44', '#52f0dc', '#0e3a46']);
 
   init(r) {
+    this.g = new K.MoodGates();   // breakdown dims and calms, a build gathers, a drop opens (Conductor off: unchanged)
     this.ground = new K.Terrain(r, { size: 110, cells: 32, height, uvScale: 0.3 });
     this.sandTex = r.texture(blotch({ ramp: 0, scale: 8, seed: 5, minShade: 1, noise: 0.2 }));
     this.sky = new K.Sky(r, {});
@@ -248,6 +249,7 @@ export class DrownedRuins {
   }
 
   update(a, k, dt) {
+    this.g.update(a, k, dt);   // section moods (K.MoodGates): light / weather / world gates on k
     this.a = a; this.k = k; this.time += dt;
     const d = K.drive(a, k);
     this.cur = damp(this.cur, d.bass, 0.4, dt);   // "current" strength from bass
@@ -264,7 +266,7 @@ export class DrownedRuins {
     const wind = [Math.cos(this.time * 0.05) * this.cur * 2.5, Math.sin(this.time * 0.05) * this.cur * 2.5];
     this.bubbles.update(dt, eye, { amount: K.swell(k, 0.18, 0.55), speed: 0.6 + k * 0.6 + this.cur, wind });
     this.burst.update(dt, [eye[0] + (this.cam.target[0] - eye[0]) * 0.5, eye[1] - 2, eye[2] + (this.cam.target[2] - eye[2]) * 0.5], { amount: lerp(d.groove * 0.3, this.burstEnv.v * k, bm), speed: 1 + this.burstEnv.v * bm, wind });   // Gentle: a steady groove-swung drift of bubbles instead of beat bursts
-    this.sparkle.update(dt, eye, { amount: K.stage(k, 0.05, 0.5) * 0.85, speed: 0.6 + lerp(this.hiS, this.hi, bm) * 2, wind });
+    this.sparkle.update(dt, eye, { amount: K.stage(this.g.weather, 0.05, 0.5) * 0.85, speed: 0.6 + lerp(this.hiS, this.hi, bm) * 2, wind });
 
     this.swimT += dt * (K.swell(k, 0.35, 1) + this.cur * 1.6);
     this.causticT += dt * (0.6 + k * 0.6 + this.cur);
@@ -318,7 +320,7 @@ export class DrownedRuins {
         const g = s * PER_SCHOOL + j, [r1, r2, r3] = this.fishSeed[g];
         // swell: school 0 is always partly there, the rest fade in by growing from nothing
         const th = s === 0 && j < 10 ? -1 : 0.05 + ((s * 0.13 + j / PER_SCHOOL) % 1) * 0.75;
-        const grow = th < 0 ? 1 : K.stage(k, th, th + 0.12);
+        const grow = th < 0 ? 1 : K.stage(this.g.world, th, th + 0.12);
         if (grow <= 0.001) continue;
         const pos = (t, out) => {
           const a = S.a0 + S.dir * t * S.w * 3;
@@ -375,7 +377,7 @@ export class DrownedRuins {
     r.drawInstanced(this.colMesh, this.colInst, { texture: frame, additive: true, unlit: true, tint: col.caus, uvOffset: [drift, 0] });
 
     // light shafts fade in with the swell, flare on the pressure pulse
-    const sb = K.stage(k, 0.1, 0.6) * 0.75 + 0.06 + pv * 0.6 * k;
+    const sb = K.stage(this.g.light, 0.1, 0.6) * 0.75 + 0.06 + pv * 0.6 * k;
     col.shaft[0] = col.shaft[1] = col.shaft[2] = sb;
     r.drawInstanced(this.quad, this.shafts, { texture: this.shaftTex, billboard: 1, unlit: true, additive: true, tint: col.shaft });
 
@@ -383,7 +385,7 @@ export class DrownedRuins {
     const ng = this.glowSpots.length;
     let n = 0;
     for (let i = 0; i < ng; i++) {
-      const on = K.stage(k, 0.12 + (i / ng) * 0.55, 0.25 + (i / ng) * 0.55);
+      const on = K.stage(this.g.light, 0.12 + (i / ng) * 0.55, 0.25 + (i / ng) * 0.55);
       if (on <= 0.001) continue;
       const [x, y, z, s] = this.glowSpots[i];
       const fl = on * (0.65 + 0.35 * Math.sin(t * 2.1 + i * 2.7)) * (1 + this.hi * 1.4);
@@ -394,7 +396,7 @@ export class DrownedRuins {
 
     this.bubbles.draw(r, { brightness: dim * 0.8 });
     this.burst.draw(r, { brightness: dim });
-    this.sparkle.draw(r, { brightness: K.stage(k, 0.05, 0.5) * (0.2 + this.hi * 2.4) });
+    this.sparkle.draw(r, { brightness: K.stage(this.g.weather, 0.05, 0.5) * (0.2 + this.hi * 2.4) });
   }
 
   dispose(r) {

@@ -264,6 +264,7 @@ export class LostValley {
   static palette = fromKeys('lost-valley', 'Lost Valley', ['#7d8463', '#3f7d36', '#e8b04a', '#7c9483']);
 
   init(r) {
+    this.g = new K.MoodGates();   // breakdown dims and calms, a build gathers, a drop opens (Conductor off: unchanged)
     // ---- ground + sky
     this.ground = new K.Terrain(r, { size: 220, cells: 50, height: valleyHeight, uvScale: 0.3, shadeRange: [0.6, 1] });
     this.groundTex = r.texture(jungleFloor());
@@ -354,6 +355,7 @@ export class LostValley {
   }
 
   update(a, k, dt) {
+    this.g.update(a, k, dt);   // section moods (K.MoodGates): light / weather / world gates on k
     this.a = a; this.k = k; this.time += dt;
     const d = K.drive(a, k), eye = this.cam.eye;
     this.cam.update(a, k, dt);
@@ -387,7 +389,7 @@ export class LostValley {
     this.ripple.push(this.stomp.v);
 
     const ground = this.ground.heightAt(eye[0], eye[2]);
-    this.flies.update(dt, [eye[0], ground + 2, eye[2]], { amount: K.stage(k, 0.3, 0.8), speed: 1 + lerp(this.highS, d.high, bm) * 2 });
+    this.flies.update(dt, [eye[0], ground + 2, eye[2]], { amount: K.stage(this.g.weather, 0.3, 0.8), speed: 1 + lerp(this.highS, d.high, bm) * 2 });
     this.pollen.update(dt, eye, { amount: K.swell(k, 0.5, 0.9), speed: 1 + lerp(this.midS, d.mid, bm) });
     for (const m of this.mists) m.fx.update(dt, m.center, { amount: 1, speed: 1 + lerp(this.levelS, d.level, bm) });
     this._scatter();
@@ -471,7 +473,7 @@ export class LostValley {
 
   render(r) {
     const { col, k } = this, P = this.pal, d = K.drive(this.a, k), cam = this.cam, eye = cam.eye;
-    const warm = K.stage(k, 0.15, 1), dim = lerp(0.74, 1, k);
+    const warm = K.stage(this.g.world, 0.15, 1), dim = lerp(0.74, 1, k);
 
     // colours: green-grey dawn fog that thins and warms towards gold
     mixColor(col.fog, P.role('fog'), P.color(R(2, 2)), 0.22 * warm);
@@ -526,7 +528,7 @@ export class LostValley {
     scaleColor(col.mist, P.color(R(3, 2)), K.swell(k, 0.2, 0.04));
     r.drawInstanced(this.quad, this.mistBank, { texture: this.cloudTex, billboard: 1, unlit: true, additive: true, tint: col.mist });
     for (const m of this.mists) m.fx.draw(r, { brightness: dim });
-    this.flies.draw(r, { brightness: K.stage(k, 0.3, 0.8) * (0.75 + d.high * 0.9) });
+    this.flies.draw(r, { brightness: K.stage(this.g.weather, 0.3, 0.8) * (0.75 + d.high * 0.9) });
     this.pollen.draw(r, { brightness: K.swell(k, 0.5, 0.8) + d.high * 0.6 });
   }
 

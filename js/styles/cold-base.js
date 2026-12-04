@@ -144,6 +144,7 @@ export class ColdBase {
   static palette = fromKeys('cold-base', 'Cold Base', ['#7c8088', '#5a6448', '#ff7a1a', '#121c2a']);
 
   init(r) {
+    this.g = new K.MoodGates();   // breakdown dims and calms, a build gathers, a drop opens (Conductor off: unchanged)
     this.ground = new K.Terrain(r, { size: 170, cells: 46, height: groundHeight, uvScale: 0.3 });
     this.snowTex = r.texture(snowTex(false));
     this.snowTex2 = r.texture(snowTex(true));
@@ -333,6 +334,7 @@ export class ColdBase {
   }
 
   update(a, k, dt) {
+    this.g.update(a, k, dt);   // section moods (K.MoodGates): light / weather / world gates on k
     this.a = a; this.k = k; this.time += dt; this.dt = dt;
     const d = K.drive(a, k), t = this.time;
     const bm = d.beatMotion;
@@ -353,14 +355,14 @@ export class ColdBase {
     const w = lerp(0.4, 5.5, k) + this.gust, wa = 0.35 + Math.sin(t * 0.05) * 0.3;
     this.wind[0] = Math.cos(wa) * w; this.wind[1] = Math.sin(wa) * w;
     this.snow.update(dt, eye, { amount: K.swell(k, 0.4, 1), speed: 1 + k * 0.6, wind: this.wind });
-    this.storm.update(dt, eye, { amount: K.stage(k, 0.25, 0.95), speed: 1 + k * 0.5 + this.gust * 0.05, wind: this.wind });
+    this.storm.update(dt, eye, { amount: K.stage(this.g.weather, 0.25, 0.95), speed: 1 + k * 0.5 + this.gust * 0.05, wind: this.wind });
 
     this.radarYaw += dt * (0.28 + k * 0.9 + bassM * 1.4);
 
     // searchlights: lazy sweeps, waking one by one; beats snap them toward the camera
     const snapW = this.snap * 0.8 * k;
     this.lights.forEach((L, i) => {
-      L.wake = i === 0 ? 1 : K.stage(k, 0.12 + i * 0.13, 0.28 + i * 0.13);
+      L.wake = i === 0 ? 1 : K.stage(this.g.light, 0.12 + i * 0.13, 0.28 + i * 0.13);
       const sp = lerp(0.14, 0.42, k) * L.rate;
       L.ph += dt * sp;
       let yaw = L.base + Math.sin(L.ph) * L.range, dip = 0.33 + Math.sin(L.ph * 0.37 + i) * 0.1;
@@ -380,7 +382,7 @@ export class ColdBase {
     });
 
     this.beacons.forEach((b, i) => {
-      b.on = K.stage(k, 0.3 + i * 0.08, 0.45 + i * 0.08);
+      b.on = K.stage(this.g.light, 0.3 + i * 0.08, 0.45 + i * 0.08);
       b.a += dt * b.on * (3.2 + bassM * 3);
     });
     this._scatterPines();
@@ -447,7 +449,7 @@ export class ColdBase {
     e2[0] = eye[0]; e2[1] = eye[1] + lerp(ps.lift, pd.lift, cw); e2[2] = eye[2];
     r.setCamera(e2, this.tgt, { fov: lerp(ps.fov, pd.fov, cw), near: 0.1, far: 220, roll: lerp(ps.roll, pd.roll, cw) });
 
-    const storm = K.stage(k, 0.15, 0.85);
+    const storm = K.stage(this.g.weather, 0.15, 0.85);
     this.sky.draw(r, eye, { horizon: col.fog, zenith: P.color(R(3, 0)), brightness: dim, starLevel: 0.4 * (1 - storm) + d.high * 0.15, moonScale: 1, cloudDrift: this.cloudT });
 
     r.setLight([0.35, -0.75, 0.55], scaleColor(col.light, P.role('light'), lerp(0.55, 0.75, k)), scaleColor(col.amb, P.role('ambient'), lerp(0.62, 0.72, k)));
@@ -459,8 +461,8 @@ export class ColdBase {
     r.draw(this.ridge, undefined, { texture: this.snowTex2, tint: col.tint });
     r.setFog(col.fog, 4, lerp(85, 55, storm));
 
-    const frost = K.stage(k, 0.2, 1) * 0.55;
-    this.ground.draw(r, { texture: this.snowTex, texture2: this.snowTex2, blend: K.stage(k, 0.1, 0.9) * 0.7, tint: col.tint });
+    const frost = K.stage(this.g.world, 0.2, 1) * 0.55;
+    this.ground.draw(r, { texture: this.snowTex, texture2: this.snowTex2, blend: K.stage(this.g.world, 0.1, 0.9) * 0.7, tint: col.tint });
     r.draw(this.concMesh, undefined, { texture: this.concTex, texture2: this.concTex2, blend: frost, tint: col.tint });
     r.draw(this.metalMesh, undefined, { texture: this.metalTex, texture2: this.metalTex2, blend: frost, tint: col.tint });
     r.draw(this.doorMesh, undefined, { texture: this.doorTex, tint: col.tint });
@@ -474,7 +476,7 @@ export class ColdBase {
     const nw = this.windows.length;
     this.windows.forEach((wd, i) => {
       const idle = i % 3 === 0 ? 0.7 : 0;
-      const on = Math.max(idle, K.stage(k, 0.08 + (i / nw) * 0.6, 0.18 + (i / nw) * 0.6));
+      const on = Math.max(idle, K.stage(this.g.light, 0.08 + (i / nw) * 0.6, 0.18 + (i / nw) * 0.6));
       const flick = i % 4 === 1 ? 1 - d.high * 0.6 * (Math.sin(t * 29 + i * 5) > 0.2 ? 1 : 0) : 1;
       const p = rotXZ(wd.lx, wd.lz, wd.yaw);
       this.winInst.set(i, wd.x + p[0], wd.ly, wd.z + p[1], 1, wd.yaw, 0.1 + on * 0.85 * flick, 0, 1);
@@ -525,7 +527,7 @@ export class ColdBase {
     r.drawInstanced(this.poolMesh, this.beaconGlows, { texture: this.hotGlowTex, billboard: 2, unlit: true, additive: true, fog: false, fade: [40, 95], tint: col.one });
 
     this.snow.draw(r, { brightness: dim * 0.95 });
-    this.storm.draw(r, { brightness: dim * 0.9 * K.stage(k, 0.2, 0.6) });
+    this.storm.draw(r, { brightness: dim * 0.9 * K.stage(this.g.weather, 0.2, 0.6) });
   }
 
   /** Beacon beams (red, swinging round) and searchlight pools (cold) as point lights; the best 4 near the view. */

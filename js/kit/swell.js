@@ -174,6 +174,42 @@ export class BarClock {
 }
 
 /**
+ * Feel-aware gate for one-shot beat events (a ripple, a beam, a gust, a dust ring).
+ * Replaces the hand-rolled "beat at Punchy, BarClock at Gentle" snippet.
+ * Call update() once per frame, then read:
+ *   .fire  true when the event should happen: Punchy every beat, Medium an even share of
+ *          beats (beatMotion of them, deterministic: every other beat at 0.5), below 0.5 also
+ *          once per bar (Gentle: bar only). Use for events that are either on or off.
+ *   .beat  beatMotion on a beat frame (0 otherwise): scale a per-beat kick by it.
+ *   .bar   1 - beatMotion on a bar frame (0 otherwise): scale the softer once-a-bar kick by it.
+ *   .isBar true when .fire came from the bar clock rather than a beat.
+ * Nothing fires below k = 0.05.
+ *
+ *   this.gate = new K.BeatGate();             // opts go to the BarClock (default minGap 1)
+ *   update: if (this.gate.update(a, k, dt).fire) this.ripples.spawn(...);
+ */
+export class BeatGate {
+  constructor(opts = {}) {
+    this.clock = new BarClock({ minGap: 1, ...opts });
+    this.acc = 0; this.fire = false; this.isBar = false; this.beat = 0; this.bar = 0;
+  }
+  update(audio, k, dt) {
+    const bm = Math.min(1, Math.max(0, audio?.beatMotion ?? feel.beatMotion));
+    const on = k > 0.05, barFire = this.clock.update(audio, dt) && on, beat = !!audio?.beat && on;
+    this.beat = beat ? bm : 0;
+    this.bar = barFire && bm < 1 ? 1 - bm : 0;
+    let fromBeat = false;
+    if (beat && bm > 0.01) {
+      this.acc += bm;
+      if (this.acc >= 0.999) { this.acc = Math.min(this.acc - 1, 0.999); fromBeat = true; }
+    }
+    this.isBar = !fromBeat && barFire && bm < 0.5;
+    this.fire = fromBeat || this.isBar;
+    return this;
+  }
+}
+
+/**
  * Staged swell for n ordered groups (rows front to back, lamps up a path, …) that keeps
  * its order even when intensity jumps: group i targets stage(k, from_i, to_i) and eases
  * toward it, later groups more slowly. Read .v[i] (0..1).

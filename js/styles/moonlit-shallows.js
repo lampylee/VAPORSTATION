@@ -59,6 +59,7 @@ export class MoonlitShallows {
   static palette = fromKeys('moonlit-shallows', 'Moonlit Shallows', ['#8a8f98', '#6a5640', '#4fe8d8', '#0f1838']);
 
   init(r) {
+    this.g = new K.MoodGates();   // breakdown dims and calms, a build gathers, a drop opens (Conductor off: unchanged)
     this.ground = new K.Terrain(r, { size: 180, cells: 42, height, uvScale: 0.5 });
     this.sandTex = r.texture(K.tex.sand({ ramp: 0, seed: 4 }));
     this.sky = new K.Sky(r, { stars: 190, moon: true, moonDir: [0.0, 0.13, -1], moonSize: 12, moonTexture: K.sprites.moon({ ramp: 3 }) });
@@ -137,6 +138,7 @@ export class MoonlitShallows {
   }
 
   update(a, k, dt) {
+    this.g.update(a, k, dt);   // section moods (K.MoodGates): light / weather / world gates on k
     this.a = a; this.k = k; this.time += dt;
     const d = K.drive(a, k), t = this.time;
     const b = this.breath.update(a, dt);
@@ -168,12 +170,12 @@ export class MoonlitShallows {
     this.ripples.update(dt);
 
     // drifters: ease from a spread field toward a loose ring as the song swells
-    const gather = K.stage(k, 0.25, 0.85) * 0.85;
+    const gather = K.stage(this.g.world, 0.25, 0.85) * 0.85;
     this.dr.forEach((D, i) => {
       const sway = Math.sin(t * 0.13 + D.ph) * 1.2;
       const gx = Math.cos(D.ga + t * 0.03) * D.gr, gz = -2 + Math.sin(D.ga + t * 0.03) * D.gr * 0.45;
       D.x = lerp(D.hx + sway, gx, gather); D.z = lerp(D.hz + Math.cos(t * 0.11 + D.ph), gz, gather);
-      const lit = Math.max(D.idle ? 0.35 : 0.05, K.stage(k, D.on, D.on + 0.2));
+      const lit = Math.max(D.idle ? 0.35 : 0.05, K.stage(this.g.light, D.on, D.on + 0.2));
       const pl = this.pulses.at(i) * 0.5;
       D.level = lit * (0.75 + 0.25 * b) + pl;
       const size = 1.1 + (D.level - pl * (1 - d.beatMotion) + (1 - d.beatMotion) * d.groove * 0.12) * 1.3, y = W + 0.25 + size * 0.55 + Math.sin(t * 0.55 + D.ph) * 0.12;   // centre above the waterline so the clip never cuts the glow
@@ -186,7 +188,7 @@ export class MoonlitShallows {
     for (let i = 0; i < N_WAVES; i++) this.wavePhase[i] = (this.wavePhase[i] + sp * dt) % 1;
 
     const eye = this.cam.eye;
-    this.stars.update(dt, [eye[0], 0, eye[2] - 30], { amount: K.stage(k, 0.25, 0.8), speed: 0.4 });
+    this.stars.update(dt, [eye[0], 0, eye[2] - 30], { amount: K.stage(this.g.weather, 0.25, 0.8), speed: 0.4 });
     this.mist.update(dt, [0, W + 0.9, -24], { amount: K.swell(k, 0.8, 0.4), speed: 0.3 });
   }
 
@@ -250,7 +252,7 @@ export class MoonlitShallows {
 
     // 5) air: low mist, twinkling stars-in-air
     this.mist.draw(r, { brightness: dim, opacity: 0.2 + this.breath.v * 0.08 });
-    this.stars.draw(r, { brightness: K.stage(k, 0.25, 0.8) });
+    this.stars.draw(r, { brightness: K.stage(this.g.weather, 0.25, 0.8) });
   }
 
   dispose(r) {

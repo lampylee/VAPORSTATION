@@ -224,10 +224,10 @@ export class BeforeDawn {
     // 0.2 = just outside, the window framing the room; 0.72 = far out in the field) are camera keys:
     // slow, eased twice, then the path's own 7 s ease and speed limit.
     this.moods = new K.Moods({
-      still:  { lampGate: 0.5, preGate: 0.4, dustGate: 0.7, ignGate: 0.85, ignTop: 1,    pullGate: 0.8, drift: 0.1,  uMin: 0 },
-      base:   { lampGate: 1,   preGate: 1,   dustGate: 1,   ignGate: 1,    ignTop: 1,    pullGate: 1,   drift: 1,    uMin: 0 },
-      gather: { lampGate: 1.1, preGate: 1.4, dustGate: 1.2, ignGate: 1,    ignTop: 0.95, pullGate: 1,   drift: 0.1,  uMin: 0.2 },
-      full:   { lampGate: 1.1, preGate: 1.6, dustGate: 1,   ignGate: 1,    ignTop: 0.85, pullGate: 1,   drift: 1,    uMin: 0.72 },
+      still:  { lampGate: 0.5, preGate: 0.4, dustGate: 0.7, ignGate: 0.85, ignTop: 1,    pullGate: 0.8, drift: 0.1,  uMin: 0,    pace: 1 },
+      base:   { lampGate: 1,   preGate: 1,   dustGate: 1,   ignGate: 1,    ignTop: 1,    pullGate: 1,   drift: 1,    uMin: 0,    pace: 1 },
+      gather: { lampGate: 1.1, preGate: 1.4, dustGate: 1.2, ignGate: 1,    ignTop: 0.95, pullGate: 1,   drift: 0.1,  uMin: 0.2,  pace: 1.3 },
+      full:   { lampGate: 1.1, preGate: 1.6, dustGate: 1,   ignGate: 1,    ignTop: 0.85, pullGate: 1,   drift: 1,    uMin: 0.72, pace: 3 },
     }, { dropEase: 4, slow: ['drift', 'uMin'] });
     this.drift = null; this.uMin = 0; this.mv = { preGate: 1 };
   }
@@ -240,9 +240,10 @@ export class BeforeDawn {
     const m = this.moods.update(a, dt); this.mv = m;
     const d = K.drive(a, k), t = this.time;
     const b = this.breath.update(a, dt);
-    // camera mood keys: eased a second time so a section change starts softly
+    // camera mood keys: eased a second time so a section change starts softly (pace: a drop travels out
+    // about three times faster, so a short drop still reaches the field; pace is not a position, so it eases with the drop)
     if (this.drift === null) { this.drift = m.drift; this.uMin = m.uMin; }
-    this.drift = damp(this.drift, m.drift, 2, dt); this.uMin = damp(this.uMin, m.uMin, 2, dt);
+    this.drift = damp(this.drift, m.drift, 2, dt); this.uMin = damp(this.uMin, m.uMin, 2 / m.pace, dt);
 
     // ignition: held back until k 0.7, then a slow ease on top so it never pops
     this.ign = damp(this.ign, K.stage(clamp(k * m.ignGate), 0.7, m.ignTop), 2.5, dt);
@@ -256,8 +257,8 @@ export class BeforeDawn {
     // camera: a slow time-driven drift out and back; the ignition pulls it out into the field
     const cyc = 0.5 - 0.5 * Math.cos((t / CYCLE) * TAU);
     const uT = lerp(lerp(this.uMin, 1, cyc * (0.85 + 0.15 * K.stage(k, 0.2, 0.7)) * this.drift), 1, K.stage(clamp(k * m.pullGate), 0.6, 0.95));
-    const du = damp(this.u, uT, 7, dt) - this.u;
-    this.u += clamp(du, -0.03 * dt, 0.03 * dt);
+    const du = damp(this.u, uT, 7 / m.pace, dt) - this.u, lim = 0.03 * m.pace * dt;
+    this.u += clamp(du, -lim, lim);
     this.cam.update(a, k, dt);
     camAt(this.u, this.cam.eye, this.cam.target);
     this.cam.eye[1] += (b - 0.5) * 0.04;

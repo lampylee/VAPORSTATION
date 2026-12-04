@@ -69,6 +69,7 @@ export class RainWindow {
   static palette = fromKeys('rain-window', 'Rain Window', ['#8a5c40', '#566878', '#ff9a78', '#24344c']);
 
   init(r) {
+    this.g = new K.MoodGates();   // breakdown dims and calms, a build gathers, a drop opens (Conductor off: unchanged)
     this.m = mat4.create();
     this.quad = r.createMesh(K.billboardQuad(1, 1));            // flat in XY, facing +z: windows, drops
     this.sky = new K.Sky(r, { clouds: 7, cloudRamp: 3 });
@@ -242,6 +243,7 @@ export class RainWindow {
   }
 
   update(a, k, dt) {
+    this.g.update(a, k, dt);   // section moods (K.MoodGates): light / weather / world gates on k
     this.k = k; this.time += dt;
     const t = this.time, d = this.d = K.drive(a, k);
     const b = this.breath.update(a, dt);
@@ -259,7 +261,7 @@ export class RainWindow {
     this.wins.forEach((list, ci) => {
       const inst = this.winInst[ci];
       list.forEach((w, i) => {
-        let lit = Math.max(w.idle ? 0.6 : 0, K.stage(k, w.on, w.on + 0.1)) * wb;
+        let lit = Math.max(w.idle ? 0.6 : 0, K.stage(this.g.light, w.on, w.on + 0.1)) * wb;
         if (ci === 2) lit *= 0.8 + 0.2 * Math.sin(t * 2.1 + w.ph);   // the blue glow of a screen
         inst.set(i, w.x, w.y, w.z, 0.9, 0, lit, 0, 1.6);
       });
@@ -283,7 +285,7 @@ export class RainWindow {
     this.warmGlows.upload(nw); this.pinkGlows.upload(np);
 
     // the train glides past far off once the song is up (fades in with a screen-door)
-    this.trainVis = K.stage(k, 0.45, 0.8);
+    this.trainVis = K.stage(this.g.world, 0.45, 0.8);
     const head = K.repeat(t * 8, 420) - 210;
     let nwin = 0;
     for (let c = 0; c < N_CARS; c++) {
@@ -296,7 +298,7 @@ export class RainWindow {
 
     // rain outside: drizzle at idle, real rain with the swell
     this.drizzle.update(dt, this.rainCenter, { amount: K.swell(k, 0.9, 0.5), speed: 0.8, wind: [0.4, 0] });
-    this.rain.update(dt, this.rainCenter, { amount: K.stage(k, 0.2, 0.9) * 0.85, speed: 0.7, wind: [0.8, 0] });
+    this.rain.update(dt, this.rainCenter, { amount: K.stage(this.g.weather, 0.2, 0.9) * 0.85, speed: 0.7, wind: [0.8, 0] });
 
     this._glass(a, k, d, dt, t);
   }
@@ -306,7 +308,7 @@ export class RainWindow {
     const z = GLASS_Z - 0.025, wet = K.swell(k, 0.4, 1);
     let n = 0, nt = 0;
     for (const bd of this.beads) {
-      const vis = bd.on < 0 ? 1 : K.stage(k, bd.on, bd.on + 0.2);
+      const vis = bd.on < 0 ? 1 : K.stage(this.g.world, bd.on, bd.on + 0.2);
       this.drops.set(n++, bd.x, bd.y - bd.s / 2, z, bd.s, 0, bd.b * vis, 0, 1);
       bd.vis = vis;
     }
@@ -317,7 +319,7 @@ export class RainWindow {
       rn.y -= rn.v * dt;
       rn.len = Math.min(rn.maxLen, rn.len + rn.v * dt * 0.8);
       if (rn.y < SILL + 0.02) { rn.y = WY1 - 0.02; rn.x = this.gx(); rn.len = 0; }
-      const act = rn.on < 0 ? 1 : K.stage(k, rn.on, rn.on + 0.15);
+      const act = rn.on < 0 ? 1 : K.stage(this.g.world, rn.on, rn.on + 0.15);
       const vis = act * K.fadeIn(WY1 - rn.y, 0, 0.35) * K.fadeIn(rn.y - SILL, 0.02, 0.4);
       this.drops.set(n++, rn.x, rn.y - 0.03, z + 0.002, 0.06, 0, 0.55 * vis, 0, 1);
       this.trails.set(nt++, rn.x, rn.y, z, 0.05, 0, 0.45 * vis, 0, Math.max(0.01, rn.len) / 0.05);

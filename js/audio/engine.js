@@ -13,6 +13,7 @@ export class AudioEngine {
     this.routed = null;        // { src, node } currently feeding the analysis path
     this.channel = 'both';
     this.deviceLabel = '';
+    this._gen = 0;             // bumps on every startLive / playFile: an older open that resolves late is dropped
   }
 
   _ensure() {
@@ -71,6 +72,7 @@ export class AudioEngine {
   /** Start live input. Returns { deviceId, label } of the device actually opened. */
   async startLive(deviceId) {
     this._ensure();
+    const gen = ++this._gen;
     this.stopLive();
     if (this.fileEl) this.fileEl.pause();
     const audio = {
@@ -90,6 +92,12 @@ export class AudioEngine {
         stream = await navigator.mediaDevices.getUserMedia({ audio });
       } else throw e;
     }
+    // a newer startLive / playFile began while this one waited (devicechange + watchdog after a replug,
+    // a file dropped meanwhile): drop this stream instead of leaking an open input
+    if (gen !== this._gen) {
+      stream.getTracks().forEach((t) => t.stop());
+      throw Object.assign(new Error('superseded by a newer input request'), { name: 'Superseded' });
+    }
     this.stream = stream;
     const track = stream.getAudioTracks()[0];
     const settings = track.getSettings ? track.getSettings() : {};
@@ -97,7 +105,7 @@ export class AudioEngine {
     this.liveSource = this.ctx.createMediaStreamSource(stream);
     this._route(this.liveSource);
     this.mode = 'live';
-    track.addEventListener('ended', () => { if (this.mode === 'live') this.mode = 'none'; });
+    track.addEventListener('ended', () => { if (this.mode === 'live' && this.stream === stream) this.mode = 'none'; });
     return { deviceId: settings.deviceId || deviceId || '', label: this.deviceLabel, settings };
   }
 
@@ -113,6 +121,7 @@ export class AudioEngine {
   /** Play a File or URL through the analysis path (and the speakers). */
   async playFile(fileOrUrl) {
     this._ensure();
+    this._gen++;   // cancels a live open still in flight
     this.stopLive();
     const el = this.fileEl;
     if (!this.fileSource) {

@@ -221,6 +221,7 @@ export class NightManor {
   static palette = fromKeys('night-manor', 'Night Manor', ['#7c8190', '#8e1f2c', '#f0b250', '#1b2338'], { flash: R(3, 3) });
 
   init(r) {
+    this.g = new K.MoodGates();   // breakdown dims and calms, a build gathers, a drop opens (Conductor off: unchanged)
     // ---- textures
     this.tex = {
       floor: r.texture(K.props.tiles({ ramp: 0, grout: R(3, 0), cells: 4, cracked: 0.2 })),
@@ -359,6 +360,7 @@ export class NightManor {
   }
 
   update(a, k, dt) {
+    this.g.update(a, k, dt);   // section moods (K.MoodGates): light / weather / world gates on k
     this.a = a; this.k = k; this.time += dt; this.dt = dt;
     const d = this.d = K.drive(a, k);
     this.cam.update(a, k, dt);
@@ -397,7 +399,7 @@ export class NightManor {
     r.clear(col.fog);
     this.cam.apply(r);
     r.setFog(col.fog, 2, lerp(30, 56, k));
-    const candleWarm = K.stage(k, 0.05, 0.8);
+    const candleWarm = K.stage(this.g.light, 0.05, 0.8);
     scaleColor(col.light, P.role('light'), lerp(0.32, 0.5, k));
     mixColor(col.light, col.light, P.role('flash'), clamp(fl * 1.2));
     scaleColor(col.amb, P.role('ambient'), lerp(0.2, 0.26, k));
@@ -429,7 +431,7 @@ export class NightManor {
     r.drawInstanced(mesh.props, pi, { texture: tex.props, tint: col.dim });
 
     // windows: moonlit at idle, brighter as the band swells, white-hot on lightning
-    const winLvl = lerp(0.42, 0.75, K.stage(k, 0.1, 0.7)) + d.high * 0.15;
+    const winLvl = lerp(0.42, 0.75, K.stage(this.g.light, 0.1, 0.7)) + d.high * 0.15;
     col.win[0] = col.win[1] = col.win[2] = winLvl + glowAll * 1.4;
     scaleColor(col.winE, P.role('flash'), glowAll * 0.55);
     r.drawInstanced(mesh.glass, pi, { texture: tex.glass, unlit: true, tint: col.win, emissive: col.winE });
@@ -447,7 +449,7 @@ export class NightManor {
       mat4.trs(m, 0, VAULT_APEX - 0.1, z, rx, 0, rz);
       r.draw(mesh.chandelier, m, { texture: tex.props, tint: col.dim });
       // lit in sequence down the hall; distant ones stay dark until intensity is high
-      const on = K.stage(k, 0.25 + clamp(dist / 60) * 0.5 + hash(b, 3) * 0.08, 0.45 + clamp(dist / 60) * 0.5 + hash(b, 3) * 0.08);
+      const on = K.stage(this.g.light, 0.25 + clamp(dist / 60) * 0.5 + hash(b, 3) * 0.08, 0.45 + clamp(dist / 60) * 0.5 + hash(b, 3) * 0.08);
       const cx = Math.cos(rx), sxr = Math.sin(rx), cz = Math.cos(rz), szr = Math.sin(rz);
       for (let c = 0; c < this.chTips.length; c++) {
         const [px, py, pz] = this.chTips[c];
@@ -517,7 +519,7 @@ export class NightManor {
     const bb = pb * 2;
     for (let j = 1; j < (NEAR + 1) * 2; j++) {
       const b = bb + j, z = -b * BAY - BAY / 2, dist = Math.max(0, -z - s);
-      const on = K.stage(k, 0.25 + clamp(dist / 60) * 0.5 + hash(b, 3) * 0.08, 0.45 + clamp(dist / 60) * 0.5 + hash(b, 3) * 0.08);
+      const on = K.stage(this.g.light, 0.25 + clamp(dist / 60) * 0.5 + hash(b, 3) * 0.08, 0.45 + clamp(dist / 60) * 0.5 + hash(b, 3) * 0.08);
       if (on <= 0.01) continue;
       const rx = this.histX.at(clamp(dist / 70)), rz = this.histZ.at(clamp(dist / 70));
       const y = VAULT_APEX - 0.1 - CHAIN * Math.cos(rx) * Math.cos(rz);
@@ -531,7 +533,7 @@ export class NightManor {
     const h = hash(id, 11);
     const base = h < 0.17 ? 0.75 : 0;
     const from = 0.04 + clamp(dist / 55) * 0.6 + hash(id, 12) * 0.12;
-    return Math.max(base, K.stage(k, from, from + 0.12));
+    return Math.max(base, K.stage(this.g.light, from, from + 0.12));
   }
 
   _haloCandle(h) {

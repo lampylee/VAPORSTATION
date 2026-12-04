@@ -9,6 +9,7 @@ import { mat4, damp, lerp, hash } from '../gfx/math.js';
 import { mixColor, scaleColor, addColor } from '../gfx/color.js';
 import { icosphereData, polyhedron, box, octahedron, merge, flatNormals } from '../gfx/geometry.js';
 import * as T from '../gfx/textures.js';
+import { MoodGates } from '../kit/moods.js';
 import { R } from '../palette/palette.js';
 import { STYLE_PALETTES } from '../palette/library.js';
 
@@ -19,6 +20,7 @@ export class Relic {
   static palette = STYLE_PALETTES.relic;
 
   init(r) {
+    this.g = new MoodGates();     // breakdown dims and calms, a build gathers, a drop opens (Conductor off: unchanged)
     this.tex = {
       core: r.texture(T.blotch({ ramp: 0, scale: 8, seed: 7, minShade: 1 })),
       cage: r.texture(T.stripes({ a: R(2, 3), b: R(2, 1), count: 8 })),
@@ -69,6 +71,7 @@ export class Relic {
   }
 
   update(a, k, dt) {
+    this.g.update(a, k, dt);   // section moods (K.MoodGates): light / weather / world gates on k
     this.a = a; this.k = k;
     const t = (this.time += dt);
     // Gentle: bass, high and the beat pulse reach the shape only through easing and the smooth groove swing
@@ -113,14 +116,14 @@ export class Relic {
     const ang = t * 0.12;
     eye[0] = Math.sin(ang) * this.camDist; eye[1] = 1.5 + Math.sin(t * 0.17) * 1.5 + this.nudge * 0.3; eye[2] = Math.cos(ang) * this.camDist;
     r.setCamera(eye, [0, this.nudge * 0.1, 0], { fov: 55 + this.flash * 4 * (a.beatMotion ?? 1), near: 0.1, far: 150 });
-    mixColor(col.light, P.role('light'), P.role('glow'), a.mid * k * 0.6);
+    mixColor(col.light, P.role('light'), P.role('glow'), a.mid * this.g.light * 0.6);
     r.setLight([Math.sin(t * 0.4), -0.6, Math.cos(t * 0.4)], col.light, scaleColor(col.amb, P.role('ambient'), 0.4));
 
     // stars (no fog, additive, twinkle with highs)
     scaleColor(col.star, P.color(R(3, 3)), 0.35 + a.high * k * 0.9 + Math.sin(t * 3) * 0.05);
     r.draw(this.stars, mat4.trs(m, 0, 0, 0, t * 0.01, t * 0.02, 0), { tint: [0, 0, 0], emissive: col.star, unlit: true, fog: false, additive: true });
 
-    r.setFog(col.fog, 5, lerp(15, 22, k));
+    r.setFog(col.fog, 5, lerp(15, 22, this.g.world));
     const dim = lerp(0.55, 1, k);
     col.tint[0] = col.tint[1] = col.tint[2] = dim;
     addColor(col.tint, col.tint, P.role('flash'), this.flash * 0.6);

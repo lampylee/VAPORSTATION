@@ -83,6 +83,7 @@ export class LanternRiver {
   static palette = fromKeys('lantern-river', 'Lantern River', ['#6b7562', '#5b8a4a', '#ffb347', '#0f2e38']);
 
   init(r) {
+    this.g = new K.MoodGates();   // breakdown dims and calms, a build gathers, a drop opens (Conductor off: unchanged)
     this.ground = new K.Terrain(r, { size: 168, cells: 48, height, uvScale: 0.3 });
     this.groundTex = r.texture(K.tex.jungleFloor({ seed: 7 }));
     this.sky = new K.Sky(r, { stars: 170, moon: true, moonDir: [-0.35, 0.24, -1], moonSize: 6, clouds: 4, moonTexture: K.sprites.moon({ ramp: 3 }) });
@@ -137,6 +138,7 @@ export class LanternRiver {
   }
 
   update(a, k, dt) {
+    this.g.update(a, k, dt);   // section moods (K.MoodGates): light / weather / world gates on k
     this.a = a; this.k = k; this.time += dt;
     const d = K.drive(a, k), t = this.time;
     const b = this.breath.update(a, dt);
@@ -160,7 +162,7 @@ export class LanternRiver {
       if (L.rel > 3 && (!nearest || L.rel < nearest.rel)) nearest = L;
       // lit from the near end first: the lit front travels upstream as the song swells
       const th = 0.06 + 0.62 * clamp(L.rel / 64);
-      const lit = Math.max(L.idle ? 0.5 : 0.08, K.stage(k, th, th + 0.16));
+      const lit = Math.max(L.idle ? 0.5 : 0.08, K.stage(this.g.light, th, th + 0.16));
       L.level = lit * (0.8 + 0.2 * b) + this.pulses.at(L.s) * 0.7;
       const y = WATER + 0.3 + Math.sin(t * 0.8 + L.ph) * 0.05;
       sets.set(i, L.x, y, L.z, 0.75, 0, 0.6 + L.level * 0.6, 0, 1.5);
@@ -189,7 +191,7 @@ export class LanternRiver {
       if (K.rand2(i, 3, 31) > 0.85) return;
       const s = i * BRIDGE_LEN + 18 + K.rand2(i, 4, 31) * 40, ry = -Math.atan(slope(s)), c = Math.cos(ry), sn = Math.sin(ry), cx = centre(s);
       this.bridges.push({ x: cx, z: -s, ry });
-      const lampLevel = 0.3 + 0.6 * K.stage(k, 0.1, 0.5) + this.pulses.at(s) * 0.6;
+      const lampLevel = 0.3 + 0.6 * K.stage(this.g.light, 0.1, 0.5) + this.pulses.at(s) * 0.6;
       for (const lx of [-9, 9]) {
         const wx = cx + lx * c, wz = -s - lx * sn;
         sets.set(nl, wx, 4.65, wz, 0.55, 0, 0.6 + lampLevel * 0.5, 0, 1.5);
@@ -245,7 +247,7 @@ export class LanternRiver {
       const s = camS + rel, sg = K.rand2(i, lap, 81) < 0.5 ? -1 : 1;
       const x = centre(s) + sg * (7.5 + K.rand2(i, lap, 82) * 10) + Math.sin(t * 0.5 + i) * 0.5;
       const y = WATER + 0.5 + K.rand2(i, lap, 83) * 2.2 + Math.sin(t * 0.7 + i * 1.7) * 0.3;
-      const on = K.stage(k, 0.12 + 0.6 * (i / N_FLY), 0.3 + 0.6 * (i / N_FLY));
+      const on = K.stage(this.g.weather, 0.12 + 0.6 * (i / N_FLY), 0.3 + 0.6 * (i / N_FLY));
       const fl = 0.55 + 0.45 * Math.sin(t * 1.6 + i * 3);
       this.flyGlow.set(i, x, y, -s + Math.cos(t * 0.4 + i) * 0.5, 0.3 * on, 0, fl * on, 0, 1);
     }
@@ -270,7 +272,7 @@ export class LanternRiver {
     this.sky.draw(r, this.cam.eye, { horizon: col.fog, zenith: P.color(R(3, 0)), brightness: col.tint[0], starLevel: 0.5 + this.breath.v * 0.2, cloudDrift: this.time * 0.004 });
     this.ground.draw(r, { texture: this.groundTex, tint: col.tint });
     // cottages: windows warm up with the swell (dither-crossfade to the lit texture)
-    const bA = Math.max(0.08, K.stage(k, 0.25, 0.65)), bB = K.stage(k, 0.45, 0.85);
+    const bA = Math.max(0.08, K.stage(this.g.world, 0.25, 0.65)), bB = K.stage(this.g.world, 0.45, 0.85);
     if (this.nHA) r.drawInstanced(this.houseMesh, this.housesA, { texture: this.houseTex, texture2: this.houseLitTex, blend: bA, tint: col.tint });
     if (this.nHB) r.drawInstanced(this.houseMesh, this.housesB, { texture: this.houseTex, texture2: this.houseLitTex, blend: bB, tint: col.tint });
     for (const br of this.bridges) {

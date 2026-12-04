@@ -1,4 +1,4 @@
-# Handoff — state as of 2026-11-27
+# Handoff — state as of 2026-12-04
 
 Read this first when picking the project back up. Also read `CLAUDE.md` (rules), `ROADMAP.md` (plan)
 and `docs/ENVIRONMENT-GUIDE.md` (how environments are built, full kit reference).
@@ -115,6 +115,28 @@ iterate on it. PS2 mode and the camera feed are moonshots: not scheduled.
   Environments keep the local copies they were built with; only Colour from the Well and Fog Harbour were moved onto Kit v5
   (pixel-diffed: visually identical).
 
+## Landed (2026-12-04): hardening pass (branch `claude/hardening-pass`)
+
+- **`K.BeatGate`** (`js/kit/swell.js`) replaces the copy-pasted beat-or-bar snippet in 8 styles. Medium is now deterministic
+  (every other beat) instead of `random() < beatMotion` in Salt Flat / Back Road Lights; Colour from the Well and Fog Harbour
+  went from every beat to every other beat at Medium. Test: `node tools/test-kit.mjs`.
+- **Camera smoothness:** Neon Circuit's camera uses Catmull-Rom through its track frames (Gentle `maxAccel` 0.045 → 0.015; the rest
+  comes from its banking clamp, which the track mesh shares, so it was left). `DollyRig`'s hard ground clamp is now an eased soft floor
+  (kit demo spikes 0.035-0.069 → ≤ 0.006); the drop's spring kick in `CameraRig` is × beatMotion (none at Gentle; the FOV release stays).
+  Still a little over 0.01 at Gentle: Ashfall Town 0.011 and The Backrooms 0.010 (their own paths / grid turns).
+- **Safety tests:** `node tools/test-safety.mjs` (governor tiers, warm-up, saturation, persistence; watchdog backoff, dead stream,
+  resume, GL loss / restore / reload).
+- **Review fixes:** overlapping live-input opens (watchdog reopen + devicechange after a replug, or a file dropped while opening) no
+  longer leak an open stream: `AudioEngine` drops a superseded open and `main.js` shares one open between automatic reconnects. A stale
+  track's `ended` no longer marks the current input gone. The analyser skips a NaN / Inf buffer instead of poisoning every smoothed value.
+- **Mood gates for the other 25 worlds** (`K.MoodGates`, `js/kit/moods.js`): every world without bespoke moods now has three
+  section-eased gates on `k` (light / weather / world) wired into its existing `stage()` curves. Breakdowns dim and calm, builds
+  gather, drops open fully. Conductor off or groove = the old look exactly. Bespoke (camera) moods for these worlds are still open.
+- **Before Dawn:** a `pace` mood key (drop 3×) gets the camera out of the window in 4.6 s and into the field in 10.4 s (was 10.9 / 25.7 s).
+- Verified (pane): all node tests; every style through breakdown / groove / drop and k = 0 / 1 (no throws, no GL errors, in budget);
+  Gentle `motionCheck` for all styles; the demo track end to end. **Not verified:** the mood gates' look with real songs in a visible
+  window, and the input-race fix with a real interface replug.
+
 ## Landed (2026-11-24): song shape
 
 Merged into `main` (`git log --oneline 1737617..8f9ec11`). Spec: `docs/superpowers/specs/2026-11-24-song-shape-design.md`. Three phases:
@@ -128,12 +150,12 @@ Rulings worth knowing: `motionCheck` builds its own audio (SongShape + a real Sh
 - **Not verified:** feel with real band songs in a visible window; true fps / `?bench`; Gentle-vs-Punchy screenshots for most Phase 2 styles (hidden pane, so checked by reading the code). Run `motionCheck` with the loop idle (it advances `P.time` and doesn't restore `styles.cur`).
 
 Open items for you to decide or check:
-- **Neon Circuit:** its camera path's own kinks give a Gentle `maxAccel` of about 0.045 at 30 u/s, not caused by beats (0.0023 at k = 0). Smoothing the track would change its look.
-- **Kit demo (hidden):** a one-off 0.069 DollyRig spike. Check whether close framing (which lowers `heightOffset`) and the hard ground clamp interact.
-- **Before Dawn** needs about 24 s to reach the field (its own speed limit), so a short drop gets only just outside.
+- **Neon Circuit:** fixed 2026-12-04 (Catmull-Rom camera; 0.015 left from the shared banking clamp).
+- **Kit demo (hidden):** fixed 2026-12-04 (eased soft ground floor in `DollyRig`).
+- **Before Dawn:** fixed 2026-12-04 (drop `pace` key: field in ~10 s).
 - **Still Pool's** existing sub-surface dip now happens only in groove (still / gather / full stay above).
 - **Dream Journal's** wallpaper still flips per beat at Gentle: it's a dither crossfade of a texture, so it was left.
-- The **ripple-gate snippet** is copy-pasted in about 5 styles: a candidate for a kit helper.
+- The ripple-gate snippet: done 2026-12-04 (`K.BeatGate`).
 - Smaller deferred notes: Medium is probabilistic in salt-flat / back-road-lights (`random() < beatMotion` per beat); Backrooms and Route Nine show small `motionCheck` blips from their own grid turns / world wrap; Moth Lamp's extra camera damp lags its flood pull-in even with the Conductor off.
 
 ## Verification tips for agents

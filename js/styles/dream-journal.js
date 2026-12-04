@@ -253,6 +253,7 @@ export class DreamJournal {
   static palette = fromKeys('dream-journal', 'Dream Journal', ['#f0b6c8', '#3f8f9a', '#ffcf3a', '#a597d6']);
 
   init(r) {
+    this.g = new K.MoodGates();   // breakdown dims and calms, a build gathers, a drop opens (Conductor off: unchanged)
     this.atlas = r.texture(atlas(false));
     this.atlasAlt = r.texture(atlas(true));
     this.floorTex = r.texture(checkerFloor());
@@ -309,9 +310,10 @@ export class DreamJournal {
   }
 
   update(a, k, dt) {
+    this.g.update(a, k, dt);   // section moods (K.MoodGates): light / weather / world gates on k
     this.a = a; this.k = k; this.time += dt;
     const d = K.drive(a, k);
-    this.warp = damp(this.warp, K.stage(k, 0.08, 0.85), 0.6, dt);
+    this.warp = damp(this.warp, K.stage(this.g.world, 0.08, 0.85), 0.6, dt);
     const bm = d.beatMotion;
     this.breath = damp(this.breath, d.bass, lerp(0.5, 0.18, bm), dt);   // islands / floor swell with the bass: slower at Gentle
     this.hs = damp(this.hs, d.high, 0.2, dt);
@@ -330,7 +332,7 @@ export class DreamJournal {
       for (let i = first; i < first + 4; i++) if (this.island(i).s - cs < 70) cands.push(i);
       if (cands.length) { const i = cands[this.flipNext++ % cands.length]; this.flipTarget[i & 15] = 1 - this.flipTarget[i & 15]; }
     }
-    const on = K.stage(k, 0.05, 0.35);
+    const on = K.stage(this.g.light, 0.05, 0.35);
     for (let j = 0; j < 16; j++) this.flip[j] = damp(this.flip[j], this.flipTarget[j] * on, 0.09, dt);
 
     this._floor();
@@ -368,7 +370,7 @@ export class DreamJournal {
       const { inst } = this.debris[kind];
       for (let n = 0; n < DEBRIS_PER; n++) {
         const id = kind * DEBRIS_PER + n, r1 = K.rand2(id, 1, 9), r2 = K.rand2(id, 2, 9), r3 = K.rand2(id, 3, 9);
-        const from = 0.12 + K.rand2(id, 4, 9) * 0.6, p = K.stage(k, from, from + 0.25);
+        const from = 0.12 + K.rand2(id, 4, 9) * 0.6, p = K.stage(this.g.world, from, from + 0.25);
         const ahead = K.repeat(r1 * 120 - cs * 0.85, 120) - 25; // drifts slower than the camera
         const ss = cs + ahead, side = r2 < 0.5 ? -1 : 1;
         const x = pathX(ss) + side * lerp(110, 5 + r3 * 16, p);
@@ -432,7 +434,7 @@ export class DreamJournal {
         if (ng >= this.glowInst.max) break;
         const x = gp[0], y = gp[1], z = gp[2];
         const wx = m[0] * x + m[4] * y + m[8] * z + m[12], wy = m[1] * x + m[5] * y + m[9] * z + m[13], wz = m[2] * x + m[6] * y + m[10] * z + m[14];
-        const b = (0.18 + 0.55 * K.stage(k, 0.1, 0.6)) * (1 + d.pulse * 0.5 + this.hs * 0.3) * (0.92 + 0.08 * Math.sin(t * 3 + i));
+        const b = (0.18 + 0.55 * K.stage(this.g.light, 0.1, 0.6)) * (1 + d.pulse * 0.5 + this.hs * 0.3) * (0.92 + 0.08 * Math.sin(t * 3 + i));
         this.glowInst.set(ng++, wx, wy - gp[3] * 0.5, wz, gp[3] * sc, 0, b, 0, 1);
       }
       // a soft shadow on the checker floor below each floating fragment

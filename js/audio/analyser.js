@@ -68,7 +68,7 @@ export class Analyser {
   _band(k) {
     const [a, b] = this.bins[k], f = this.freqBuf;
     let sum = 0;
-    for (let i = a; i <= b; i++) { const db = f[i]; if (db > -160) sum += Math.pow(10, db / 20); }
+    for (let i = a; i <= b; i++) { const db = f[i]; if (db > -160 && db < 60) sum += Math.pow(10, db / 20); }   // (NaN / +Inf skipped)
     return sum / (b - a + 1);
   }
 
@@ -80,7 +80,15 @@ export class Analyser {
     const d = this.data;
     this.time += dt;
     d.beat = false;
-    if (!this.node || !active) {
+    if (this.node && active) {
+      this.node.getFloatTimeDomainData(this.timeBuf);
+      this.node.getFloatFrequencyData(this.freqBuf);
+    }
+    let sq = 0;
+    if (this.node && active) for (let i = 0; i < this.timeBuf.length; i++) sq += this.timeBuf[i] * this.timeBuf[i];
+    // no source, or a driver glitch delivering NaN / Infinity samples: decay instead of letting one
+    // bad buffer poison every smoothed value (and the play state) for the rest of the night
+    if (!this.node || !active || !Number.isFinite(sq)) {
       // decay everything gracefully to zero when there is no source
       for (const k of ['level', 'bass', 'mid', 'high']) d[k] = damp(d[k], 0, 0.3, dt);
       d.beatPulse *= Math.exp(-dt / 0.18);
@@ -90,11 +98,6 @@ export class Analyser {
       return d;
     }
 
-    this.node.getFloatTimeDomainData(this.timeBuf);
-    this.node.getFloatFrequencyData(this.freqBuf);
-
-    let sq = 0;
-    for (let i = 0; i < this.timeBuf.length; i++) sq += this.timeBuf[i] * this.timeBuf[i];
     const rms = Math.sqrt(sq / this.timeBuf.length);
     d.rmsDb = rms > 1e-6 ? 20 * Math.log10(rms) : -120;
     d.rmsDbSmooth = damp(d.rmsDbSmooth, d.rmsDb, 0.1, dt);
