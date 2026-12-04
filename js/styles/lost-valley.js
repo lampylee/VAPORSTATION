@@ -401,6 +401,15 @@ export class LostValley {
   _scatter() {
     const e = this.cam.eye, ex = this.exclude, rip = this.ripple, [sx, sz] = this.stompAt;
     const blocked = (x, z, pad) => { for (const s of ex) if (Math.abs(x - s[0]) < s[2] + pad && Math.abs(z - s[1]) < s[2] + pad && Math.hypot(x - s[0], z - s[1]) < s[2] + pad) return true; return false; };
+    // per-cell data never changes (valley test, clearings, ground height): computed once per cell
+    this.treeCells ??= new K.CellCache((gx, gz) => {
+      const x = (gx + K.rand2(gx, gz, 2)) * TREE_CELL, z = (gz + K.rand2(gx, gz, 3)) * TREE_CELL;
+      return valleyOff(x, z) < 5.5 || blocked(x, z, 0) ? null : valleyHeight(x, z);
+    }, 4096);
+    this.fernCells ??= new K.CellCache((gx, gz) => {
+      const x = (gx + K.rand2(gx, gz, 12)) * FERN_CELL, z = (gz + K.rand2(gx, gz, 13)) * FERN_CELL;
+      return valleyOff(x, z) < 1.2 || blocked(x, z, -2) ? null : valleyHeight(x, z);
+    }, 4096);
     let na = 0, nb = 0, np = 0;
     let cx = Math.floor(e[0] / TREE_CELL), cz = Math.floor(e[2] / TREE_CELL);
     for (let j = -TREE_RAD; j <= TREE_RAD; j++) for (let i = -TREE_RAD; i <= TREE_RAD; i++) {
@@ -408,8 +417,10 @@ export class LostValley {
       if (h > 0.66) continue;
       const x = (gx + K.rand2(gx, gz, 2)) * TREE_CELL, z = (gz + K.rand2(gx, gz, 3)) * TREE_CELL;
       const dist = Math.hypot(x - e[0], z - e[2]), fade = fadeOut(dist, TREE_FADE);
-      if (fade <= 0 || valleyOff(x, z) < 5.5 || blocked(x, z, 0)) continue;
-      const y = valleyHeight(x, z), r3 = K.rand2(gx, gz, 4);
+      if (fade <= 0) continue;
+      const y = this.treeCells.get(gx, gz);
+      if (y === null) continue;
+      const r3 = K.rand2(gx, gz, 4);
       const rp = rip.at(clamp((Math.hypot(x - sx, z - sz) - 30) / 150));
       const shade = 0.72 + K.rand2(gx, gz, 5) * 0.38, phase = h * 40 + rp * 1.5;
       if (y > 11 && r3 < 0.7) {
@@ -429,8 +440,10 @@ export class LostValley {
       if (h > 0.8) continue;
       const x = (gx + K.rand2(gx, gz, 12)) * FERN_CELL, z = (gz + K.rand2(gx, gz, 13)) * FERN_CELL;
       const fade = fadeOut(Math.hypot(x - e[0], z - e[2]), FERN_FADE);
-      if (fade <= 0 || valleyOff(x, z) < 1.2 || blocked(x, z, -2)) continue;
-      const y = valleyHeight(x, z), shade = 0.75 + K.rand2(gx, gz, 14) * 0.35;
+      if (fade <= 0) continue;
+      const y = this.fernCells.get(gx, gz);
+      if (y === null) continue;
+      const shade = 0.75 + K.rand2(gx, gz, 14) * 0.35;
       if (h < 0.5) this.ferns.set(nf++, x, y - 0.15, z, (1.6 + K.rand2(gx, gz, 15) * 1.4) * fade, 0, shade, h * 30, 0.75);
       else this.grass.set(ng++, x, y - 0.1, z, (0.9 + K.rand2(gx, gz, 15) * 0.6) * fade, 0, shade, h * 30, 1);
     }

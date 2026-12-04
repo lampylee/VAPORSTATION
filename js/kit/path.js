@@ -168,5 +168,28 @@ export function scatter(cx, cz, { cell = 4, radius = 10, seed = 0, jitter = 0.8 
   }
 }
 
+/**
+ * Kit v9: remembers per-cell data that never changes (noise densities, ground heights, sizes) so a
+ * scatter() callback run every frame only does the camera-dependent part (distance fade). make(gx, gz)
+ * is called once per cell; the oldest cells are dropped past `max` (keep it a few times the cells in view).
+ *
+ *   this.cells = new K.CellCache((gx, gz) => ({ y: height(x, z), dens: fbm(...) }), 4096);
+ *   in the scatter callback: const c = this.cells.get(gx, gz);
+ */
+export class CellCache {
+  constructor(make, max = 4096) { this.make = make; this.max = max; this.map = new Map(); }
+  get(gx, gz) {
+    const key = (gx + 1048576) * 2097152 + (gz + 1048576);   // exact for |g| < 2^20
+    let v = this.map.get(key);
+    if (v === undefined) {
+      v = this.make(gx, gz);
+      if (this.map.size >= this.max) this.map.delete(this.map.keys().next().value);
+      this.map.set(key, v);
+    }
+    return v;
+  }
+  clear() { this.map.clear(); }
+}
+
 /** Positive modulo: repeat a coordinate every `period` units (loop scenery along an endless road). */
 export const repeat = (x, period) => ((x % period) + period) % period;
